@@ -90,7 +90,7 @@ MIDDLEWARE = [
 if not DEBUG:
     MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
-ROOT_URLCONF = 'InspectGovRR.urls'
+ROOT_URLCONF = 'OpenRastro.urls'
 
 TEMPLATES = [
     {
@@ -109,7 +109,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'InspectGovRR.wsgi.application'
+WSGI_APPLICATION = 'OpenRastro.wsgi.application'
 
 
 def _database_url():

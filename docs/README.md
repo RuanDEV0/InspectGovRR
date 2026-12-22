@@ -1,6 +1,6 @@
 # Guia do projeto para pessoas e assistentes de IA
 
-Este diretório registra as decisões que devem orientar qualquer mudança no InspectGovRR. Leia o [README principal](../README.md) para instalação, operação e arquitetura existente. Leia o [design system](design-system.md) antes de alterar a interface.
+Este diretório registra as decisões que devem orientar qualquer mudança no OpenRastro. Leia o [README principal](../README.md) para instalação, operação e arquitetura existente. Leia o [design system](design-system.md) antes de alterar a interface.
 
 | Documento | Para que serve |
 | --- | --- |

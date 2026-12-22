@@ -16,7 +16,7 @@ A página tem um formato só. A trilha “Estado inteiro › área › órgão �
 
 A divisão é o próximo passo da trilha: “Por área” no estado inteiro (três áreas e “Demais órgãos”), “Por órgão” dentro de uma área ou em ano sem regra de áreas (os seis maiores, os demais sob “Ver os demais”) e “Por tipo de despesa” dentro de um órgão. Quando a área tem registros de um órgão só, a etapa é pulada e a página diz qual é o órgão. “Detalhar” reúne as outras listas por órgão e por tipo de despesa.
 
-Ao trocar o ano no formulário, a área é mantida só se o ano novo tiver a regra; órgão, despesa e recebedor recomeçam, porque mudam de um ano para outro. Todos os números abaixo são cálculos do InspectGovRR sobre os registros importados e não existem como campos da API.
+Ao trocar o ano no formulário, a área é mantida só se o ano novo tiver a regra; órgão, despesa e recebedor recomeçam, porque mudam de um ano para outro. Todos os números abaixo são cálculos do OpenRastro sobre os registros importados e não existem como campos da API.
 
 | Número | Fórmula |
 | --- | --- |
@@ -42,7 +42,7 @@ Pendências: valor por habitante (depende de registrar a população do IBGE com
 
 `/pagamentos/comparar/` compara o ano mais recente do portal com um ano anterior (`?ano=`; por padrão, o imediatamente anterior disponível). Carregue o ano de referência com `python manage.py sync_payments --year 2025`; depois disso, a verificação em rodízio também o cobre.
 
-Só entram os meses **encerrados**: coletados ou conferidos depois do último dia do mês, no horário de Roraima. O intervalo vai de janeiro até o último mês encerrado nos dois anos, e a página explica cada mês que ficou de fora (em andamento, ano de referência mais curto, ano mais novo sem mês encerrado). Como o mês anterior ao atual ainda é recoletado, a página avisa que a diferença no último mês pode mudar. Enquanto o ano novo não tiver um mês encerrado, a comparação continua entre os dois anos anteriores. Todos os números são cálculos do InspectGovRR.
+Só entram os meses **encerrados**: coletados ou conferidos depois do último dia do mês, no horário de Roraima. O intervalo vai de janeiro até o último mês encerrado nos dois anos, e a página explica cada mês que ficou de fora (em andamento, ano de referência mais curto, ano mais novo sem mês encerrado). Como o mês anterior ao atual ainda é recoletado, a página avisa que a diferença no último mês pode mudar. Enquanto o ano novo não tiver um mês encerrado, a comparação continua entre os dois anos anteriores. Todos os números são cálculos do OpenRastro.
 
 | Número | Fórmula e recorte |
 | --- | --- |
@@ -72,7 +72,7 @@ Os identificadores pessoais e o conteúdo bruto da resposta ficam fora do banco 
 
 ## Áreas apresentadas
 
-O agrupamento por área é uma classificação editorial do InspectGovRR baseada no código da unidade, conferido no cadastro de unidades da API e nos registros de Pagamento. A regra atual é para 2026. A página lista as unidades cobertas. “Demais órgãos” inclui as unidades importadas sem uma área definida na regra. `area=todos` é o estado inteiro. A composição por unidade não mede a função orçamentária da despesa.
+O agrupamento por área é uma classificação editorial do OpenRastro baseada no código da unidade, conferido no cadastro de unidades da API e nos registros de Pagamento. A regra atual é para 2026. A página lista as unidades cobertas. “Demais órgãos” inclui as unidades importadas sem uma área definida na regra. `area=todos` é o estado inteiro. A composição por unidade não mede a função orçamentária da despesa.
 
 Saúde inclui os códigos `20101` e `20601`. Na coleta de verificação, o Fundo Estadual de Saúde (`20601`) teve registros e a Secretaria de Estado da Saúde (`20101`) apareceu apenas no cadastro de unidades. O agrupamento mantém ambas à vista. Consulte [areas.py](../pagamentos/areas.py) para as unidades de Educação e Segurança Pública.
 

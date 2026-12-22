@@ -462,7 +462,7 @@ VARIABLE = re.compile(
 def undocumented_variables(root=ROOT):
     documented = set(re.findall(r'\b[A-Z][A-Z0-9_]+\b', (root / 'README.md').read_text()))
     found = []
-    for path in ('InspectGovRR/settings.py', 'integrations/jobs.py'):
+    for path in ('OpenRastro/settings.py', 'integrations/jobs.py'):
         for number, line in enumerate((root / path).read_text().splitlines(), 1):
             for names in VARIABLE.findall(line):
                 if not documented.intersection(names):
