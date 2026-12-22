@@ -1,0 +1,6 @@
+<nav class="ui-page-nav" aria-label="Nesta página">
+    <p aria-hidden="true">Nesta página</p>
+    <ul>
+        {% for label, anchor in items %}<li><a href="#{{ anchor }}">{{ label }}</a></li>{% endfor %}
+    </ul>
+</nav>

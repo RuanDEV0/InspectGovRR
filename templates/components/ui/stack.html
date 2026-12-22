@@ -1,0 +1,2 @@
+{% load l10n %}<span class="ui-stack" role="img" aria-label="{{ label }}">{% for part in parts %}<span class="ui-stack__part" style="width: {{ part.width|unlocalize }}%"></span>{% endfor %}</span>
+{% if parts.0.name %}<ul class="ui-stack-keys">{% for part in parts %}<li><i aria-hidden="true"></i><span><strong>{{ part.name }}</strong>{{ part.detail }}</span></li>{% endfor %}</ul>{% endif %}

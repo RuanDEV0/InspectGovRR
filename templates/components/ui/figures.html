@@ -1,0 +1,10 @@
+{% load portal %}
+<dl class="ui-figures">
+    {% for item in items %}
+    <div{% if forloop.first %} class="ui-figures__main"{% endif %}>
+        <dt>{% if item.term %}{% term item.term item.label %}{% else %}{{ item.label }}{% endif %}</dt>
+        <dd>{% if item.value is None %}Não informado{% elif item.kind == 'money' %}{% include 'components/ui/amount.html' with value=item.value only %}{% elif item.kind == 'compact' %}{{ item.value|brl_compact }}{% elif item.kind == 'brl' %}{{ item.value|brl }}{% elif item.kind == 'count' %}{{ item.value|count }}{% else %}{{ item.value }}{% endif %}</dd>
+        {% if item.note %}<dd class="ui-figures__note">{{ item.note }}</dd>{% endif %}
+    </div>
+    {% endfor %}
+</dl>
