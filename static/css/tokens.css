@@ -51,7 +51,12 @@
     --content-width: 1200px;
     --page-gutter: 32px;
     --header-height: 64px;
+    --aside-width: 260px;
+    /* Altura do índice fixo abaixo do header, usada também na rolagem até âncoras. */
+    --subnav-height: 60px;
 }
+
+/* Larguras de quebra (CSS não aceita variável em @media): 480, 760 e 1020 px. Regra UI-7. */
 
 @media (max-width: 760px){
     :root{
