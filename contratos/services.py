@@ -18,7 +18,7 @@ from .models import Contract, ContractDetail, ContractSnapshot
 
 # Limita o custo por ciclo; detalhes pendentes continuam na próxima coleta.
 DETAIL_LIMIT = 1000
-DETAIL_STALE_AFTER = timedelta(days=7)
+DETAIL_STALE_AFTER = timedelta(days=30)
 MAX_CONSECUTIVE_FAILURES = 5
 
 

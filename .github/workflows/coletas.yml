@@ -1,0 +1,74 @@
+# Coletas agendadas. Só roda quando a variável do repositório COLETAS_ATIVAS vale "true".
+# Procedimento de ativação e cuidados: README.md ("Coletas pelo GitHub Actions").
+name: Coletas
+
+on:
+  schedule:
+    - cron: '23 11 * * *'  # 07:23 em Roraima (UTC-4); fora da hora cheia, quando o GitHub mais atrasa
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Forçar uma coleta (vazio: só as vencidas)'
+        type: choice
+        required: false
+        default: ''
+        options:
+          - ''
+          - unidades
+          - receita
+          - remuneracoes
+          - contratos
+          - diarias
+          - pagamentos
+          - pagamentos-verificacao
+
+# Uma coleta por vez; uma nova espera a anterior terminar em vez de cancelá-la.
+concurrency:
+  group: coletas
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  coletar:
+    if: ${{ vars.COLETAS_ATIVAS == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Instalar dependências
+        run: pip install --no-input -r requirements.txt
+      - name: Coletar
+        # Os segredos só existem neste passo: a instalação de dependências e as ações de terceiros não os veem.
+        env:
+          # Conexão DIRETA com o PostgreSQL (não a do pooler): os jobs usam bloqueios de sessão.
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+          # A MESMA chave do web: gera os identificadores públicos (README, "Coletas pelo GitHub Actions").
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DJANGO_DEBUG: 'False'
+          FIPLAN_USERNAME: ${{ secrets.FIPLAN_USERNAME }}
+          FIPLAN_PASSWORD: ${{ secrets.FIPLAN_PASSWORD }}
+          FIPLAN_AUTO_SYNC_ENABLED: ${{ vars.FIPLAN_AUTO_SYNC_ENABLED || 'False' }}
+          FIPLAN_SYNC_INTERVAL_MINUTES: ${{ vars.FIPLAN_SYNC_INTERVAL_MINUTES || '1440' }}
+          FIPLAN_REVENUE_AUTO_SYNC_ENABLED: ${{ vars.FIPLAN_REVENUE_AUTO_SYNC_ENABLED || 'True' }}
+          FIPLAN_PAYROLL_AUTO_SYNC_ENABLED: ${{ vars.FIPLAN_PAYROLL_AUTO_SYNC_ENABLED || 'True' }}
+          FIPLAN_CONTRACTS_AUTO_SYNC_ENABLED: ${{ vars.FIPLAN_CONTRACTS_AUTO_SYNC_ENABLED || 'True' }}
+          FIPLAN_DAILIES_AUTO_SYNC_ENABLED: ${{ vars.FIPLAN_DAILIES_AUTO_SYNC_ENABLED || 'False' }}
+          FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED: ${{ vars.FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED || 'False' }}
+          PAYMENTS_HOT_MONTHS: ${{ vars.PAYMENTS_HOT_MONTHS || '2' }}
+          # A entrada do usuário passa por variável de ambiente, nunca direto no comando.
+          FORCE_JOB: ${{ inputs.job }}
+        # O comando imprime só o nome do job, contagens e a classe do erro; esta é a saída de um log público.
+        run: |
+          if [ -n "$FORCE_JOB" ]; then
+            python manage.py run_job "$FORCE_JOB"
+          else
+            python manage.py run_due_jobs
+          fi

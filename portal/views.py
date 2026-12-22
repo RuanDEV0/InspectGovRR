@@ -4,7 +4,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from contratos.models import ContractSnapshot
-from pagamentos.models import PaymentSnapshot
+from pagamentos.models import PaymentMonth
 from receita_arrecadada.models import RevenueSnapshot
 from remuneracoes.mappers import present_row
 from remuneracoes.models import PayrollSnapshot
@@ -27,13 +27,14 @@ def _highlights():
             'label': f'Maior arrecadação · {month_range(revenue.fiscal_year, revenue.month_start, revenue.month_end)}',
             'value': brl_compact(top['amount']), 'caption': top['unit_name'],
         })
-    payments = PaymentSnapshot.objects.filter(status=PaymentSnapshot.Status.PUBLISHED).first()
-    if payments and payments.total is not None:
+    years = PaymentMonth.published_years()
+    if years:
+        periods = PaymentMonth.published(years[0])
         items.append({
             'icon': 'pago', 'url_name': 'pagamentos:index',
-            'label': f'Pagamentos registrados · {month_range(payments.year, 1, payments.month_end)}',
-            'value': brl_compact(payments.total),
-            'caption': f'soma de {count(payments.record_count)} registros',
+            'label': f'Pagamentos registrados · {month_range(years[0], 1, len(periods))}',
+            'value': brl_compact(sum(row.total for row in periods)),
+            'caption': f'soma de {count(sum(row.record_count for row in periods))} registros',
         })
     payroll = PayrollSnapshot.objects.first()
     if payroll and payroll.rows:

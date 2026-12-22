@@ -1,0 +1,4 @@
+# Ferramentas de desenvolvimento e CI; não entram na imagem de produção.
+# Mesma regra do requirements.txt: versão exata (==), sempre.
+-r requirements.txt
+ruff==0.17.8

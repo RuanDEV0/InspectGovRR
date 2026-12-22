@@ -1,16 +1,98 @@
+import os
+import subprocess
+import sys
 from decimal import Decimal
+from importlib import import_module
+from itertools import product
 from unittest.mock import patch
 
+from django.templatetags.static import static
+from django.apps import apps
+from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from receita_arrecadada.models import RevenueSnapshot
+from remuneracoes.models import PayrollSnapshot
+from unidades.models import Unit
 
-from .formatting import brl, brl_compact, month_range
+from .formatting import brl, brl_compact, mask_cpf, month_range
 from .modules import AVAILABLE, GROUPS, UPCOMING
 
 
+class SecretKeyTests(SimpleTestCase):
+    """As chaves publicadas nos arquivos de exemplo não servem em um ambiente real."""
+
+    def start(self, key, debug):
+        return subprocess.run(
+            [sys.executable, '-c', 'import InspectGovRR.settings'], cwd=settings.BASE_DIR,
+            env={**os.environ, 'DJANGO_SECRET_KEY': key, 'DJANGO_DEBUG': debug},
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_example_keys_are_refused_outside_debug(self):
+        keys = [
+            line.split('=', 1)[1] for name in ('.env.dev.example', '.env.prod.example')
+            for line in (settings.BASE_DIR / name).read_text().splitlines()
+            if line.startswith('DJANGO_SECRET_KEY=')
+        ]
+        self.assertEqual(len(keys), 2)
+        for key in keys:
+            with self.subTest(key=key):
+                self.assertIn('arquivo de exemplo', self.start(key, 'False').stderr)
+                self.assertEqual(self.start(key, 'True').returncode, 0)
+        self.assertEqual(self.start('uma-chave-propria-e-aleatoria', 'False').returncode, 0)
+
+
+class MaskStoredCpfTests(TestCase):
+    def test_migration_masks_units_revenue_and_payroll_already_stored(self):
+        Unit.objects.create(code='1', name='Fulano 12345678909')
+        RevenueSnapshot.objects.create(
+            fiscal_year=2026, month_start=1, month_end=2, rows=[{'unit_name': 'Fulano 12345678909', 'amount': '1.00'}],
+        )
+        PayrollSnapshot.objects.create(year=2026, month=1, rows=[{'id': '12345678909', 'name': '123.456.789-09'}])
+        import_module('integrations.migrations.0011_mask_cpf').mask_stored_cpf(apps, None)
+        self.assertEqual(Unit.objects.get().name, 'Fulano ***.456.789-**')
+        self.assertEqual(RevenueSnapshot.objects.get().rows[0]['unit_name'], 'Fulano ***.456.789-**')
+        self.assertEqual(PayrollSnapshot.objects.get().rows, [{'id': '12345678909', 'name': '***.456.789-**'}])
+
+    def test_invalid_database_url_does_not_echo_the_password(self):
+        result = subprocess.run(
+            [sys.executable, '-c', 'import InspectGovRR.settings'], cwd=settings.BASE_DIR,
+            env={**os.environ, 'DATABASE_URL': 'postgres://usuario:segredo/x@banco:5432/base'},
+            capture_output=True, text=True, check=False,
+        )
+        self.assertIn('DATABASE_URL inválida', result.stderr)
+        self.assertNotIn('segredo', result.stderr)
+
+
 class FormattingTests(SimpleTestCase):
+    def test_cpf_shows_only_the_six_middle_digits(self):
+        for raw in ('123.456.789-09', '123.456.789-00', '123456789-00', '12345678909'):
+            self.assertEqual(mask_cpf(f'Fulano {raw}.'), 'Fulano ***.456.789-**.', raw)
+        self.assertEqual(mask_cpf('12345678909,123.456.789-09'), '***.456.789-**,***.456.789-**')
+
+    def test_cpf_with_other_punctuation_is_masked(self):
+        for raw in (
+            '123.456.789/09', '123456789/09', '123.456.789–09', '123.456.789‑09', '123.456.789 - 09',
+            '123.456.789.09', '123456.78909', '123.45678909',
+        ):
+            self.assertEqual(mask_cpf(f'Fulano {raw}'), 'Fulano ***.456.789-**', raw)
+        self.assertEqual(mask_cpf('123.456.789-09,5 diária'), '***.456.789-**,5 diária')
+
+    def test_any_punctuation_is_handled_without_error(self):
+        separators = ('', '.', '-', '/', ' - ', ' ', ',')
+        for first, second, third in product(separators, repeat=3):
+            mask_cpf(f'123{first}456{second}789{third}09')
+
+    def test_other_numbers_are_not_mistaken_for_cpf(self):
+        for text in (
+            '', '22101000123/2026', '12345678901', '12345678909.00', 'R$ 123.456.789,09',
+            '12.345.678/0001-95', '123456789012', '999999.99999', '123456789.01', '123456789 - 01',
+            '17101.000001/2026.01',
+        ):
+            self.assertEqual(mask_cpf(text), text)
+
     def test_currency_uses_brazilian_separators(self):
         self.assertEqual(brl('1400000.5'), 'R$ 1.400.000,50')
         self.assertEqual(brl(None), 'Não informado')
@@ -76,7 +158,7 @@ class PortalPagesTests(TestCase):
             response = self.client.get(url)
             self.assertContains(response, 'data-source-dialog')
             self.assertContains(response, 'swagger-ui')
-            self.assertContains(response, 'favicon.ico')
+            self.assertContains(response, static('favicon.ico'))
             self.assertNotContains(response, 'logo-republica')
             self.assertNotContains(response, 'sem alterações')
 

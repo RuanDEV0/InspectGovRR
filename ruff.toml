@@ -1,0 +1,24 @@
+# Regras de estilo, erros prováveis e segurança. As regras próprias do projeto ficam em tools/check_rules.py.
+# Uso: ruff check .   (não rode "ruff format": reformataria módulos alheios à mudança)
+target-version = "py313"
+line-length = 120
+extend-exclude = ["*/migrations/*"]
+
+[lint]
+# E/F/W erros e estilo; B armadilhas; S segurança; DJ Django; T20 print; C4 e PERF laços; UP sintaxe atual;
+# RUF100 noqa sem uso.
+select = ["E", "F", "W", "B", "S", "DJ", "T20", "C4", "PERF", "UP", "RUF100"]
+ignore = [
+    "E501",   # Textos públicos e dados do mapa passam de 120 colunas.
+    "B905",   # zip() sem strict: aceito nos trechos existentes.
+    "PERF401",  # Laço com append é aceito quando lê melhor.
+    "DJ008",  # Modelos somente de leitura não precisam de __str__.
+]
+
+[lint.per-file-ignores]
+"test*.py" = ["S101", "S105", "S106"]  # Senhas e tokens falsos dos testes.
+"tools/claude_hook.py" = ["S603"]      # Executa só o Ruff, com argumentos fixos e sem shell.
+# Dívida anterior a estas regras; corrija ao mexer no arquivo e apague a linha.
+"diarias/views.py" = ["E731"]
+"integrations/jobs.py" = ["UP035"]
+"unidades/models.py" = ["DJ001"]

@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from integrations.fiplan_api.client import FiplanClient
-from integrations.management.commands.run_sync_scheduler import read_payroll_sync_enabled
+from integrations.jobs import JOBS, reload_env
 from portal.formatting import brl
 
 from .mappers import normalize_details, normalize_ranking, present_row
@@ -99,6 +99,15 @@ class PayrollMapperTests(SimpleTestCase):
         for cpf, name in [('12311178901', 'Pessoa de teste 1'), ('12345678901', 'Outra pessoa'), ('12345678901', None)]:
             with self.subTest(cpf=cpf, name=name), self.assertRaises(ValueError):
                 normalize_details([record], cpf, 2026, 8, name)
+
+    def test_cpf_in_name_is_masked_and_the_person_still_matches(self):
+        name = 'Pessoa 12345678909'
+        ranked, = normalize_ranking([{**ranking_row(), 'nome': name}], 2026, 8)
+        self.assertEqual(ranked['name'], 'Pessoa ***.456.789-**')
+        self.assertEqual(ranked['id'], normalize_ranking([ranking_row()], 2026, 8)[0]['id'])
+        record = {**detail_row(), 'cpf': '##456.789##', 'nome': name}
+        details = normalize_details([record], '12345678901', 2026, 8, ranked['name'])
+        self.assertEqual(details['membership_count'], 2)
 
     def test_period_search_crosses_year_boundary(self):
         periods = list(recent_periods(date(2026, 1, 4)))
@@ -240,6 +249,8 @@ class PayrollIntegrationTests(SimpleTestCase):
         with TemporaryDirectory() as folder, override_settings(BASE_DIR=Path(folder)), patch.dict(os.environ, {}, clear=True):
             path = Path(folder) / '.env'
             path.write_text('FIPLAN_USERNAME=test\nFIPLAN_PASSWORD=test\nFIPLAN_AUTO_SYNC_ENABLED=False\n')
-            self.assertTrue(read_payroll_sync_enabled())
+            reload_env()
+            self.assertTrue(JOBS['remuneracoes'].enabled())
             path.write_text('FIPLAN_PAYROLL_AUTO_SYNC_ENABLED=False\n')
-            self.assertFalse(read_payroll_sync_enabled())
+            reload_env()
+            self.assertFalse(JOBS['remuneracoes'].enabled())

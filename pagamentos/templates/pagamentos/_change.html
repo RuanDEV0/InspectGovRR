@@ -1,0 +1,7 @@
+{% load portal %}
+<p class="payment-compare__change">
+    {% if item.difference is None %}Sem base para calcular a diferença.
+    {% elif item.direction %}{{ item.difference|brl_compact }} {{ item.direction }}{% if item.percent %} ({{ item.percent }}%){% endif %}
+    {% else %}Mesmo valor nos dois anos.
+    {% endif %}
+</p>

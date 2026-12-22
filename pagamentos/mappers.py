@@ -5,6 +5,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
+from portal.formatting import mask_cpf
+
 CPF_PATTERN = re.compile(r'(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)')
 # A fonte publica o CPF mascarado, como ***.***.***-12 ou ***.123.456-**.
 MASKED_CPF = re.compile(r'[*0-9]{3}\.[*0-9]{3}\.[*0-9]{3}-[*0-9]{2}')
@@ -12,7 +14,7 @@ CENT = Decimal('0.01')
 
 
 def text(value, limit=255):
-    if not isinstance(value, str) or len(value) > limit or CPF_PATTERN.search(value):
+    if not isinstance(value, str) or len(value) > limit or CPF_PATTERN.search(value) or mask_cpf(value) != value:
         return ''
     return value.strip()
 

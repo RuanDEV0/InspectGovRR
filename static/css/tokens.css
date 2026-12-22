@@ -2,12 +2,9 @@
 :root{
     --color-brand: #12734f;
     --color-brand-strong: #0c5a3d;
-    --color-brand-mid: #3f7b65;
     --color-brand-light: #89c2a8;
     --color-brand-soft: #e6f1eb;
-    --color-glow: #8ef0c4;
     --color-sky: #84a9bf;
-    --color-sky-soft: #e8f0f5;
 
     --color-ink: #1c2622;
     --color-ink-soft: #2e3833;
@@ -35,7 +32,6 @@
     --space-6: 32px;
     --space-7: 48px;
     --space-8: 72px;
-    --space-9: 112px;
 
     --radius-sm: 6px;
     --radius-md: 12px;

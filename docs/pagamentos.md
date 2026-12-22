@@ -26,13 +26,29 @@ A abertura mostra o resumo do estado e, no ano com regra de áreas, um painel po
 | Parte paga a órgãos do próprio estado | Soma dos registros cuja natureza de despesa tem modalidade de aplicação 91 (3º e 4º dígitos do código), que a classificação orçamentária reserva às operações entre órgãos, fundos e entidades do mesmo orçamento. |
 | Maiores pagamentos | Os dez registros de maior `valorPagamento`. Nos painéis da abertura, o maior fora da folha. Pessoa física aparece sem nome. |
 
-A lista de registros vem ordenada pelos maiores valores; a ordem por data é opcional. Os resumos ficam em cache por conjunto publicado e mês (uma hora, na memória do processo), porque um conjunto publicado não muda.
+A lista de registros vem ordenada pelos maiores valores; a ordem por data é opcional. Os resumos ficam em cache por versão dos meses publicados e mês escolhido (uma hora, no banco, compartilhado entre os processos web); recoletar qualquer mês do ano muda a versão.
 
 O total é a soma dos registros de pagamento e não o dinheiro que deixou os cofres públicos. Entram nele pagamentos a outros órgãos e fundos do estado, a bancos e à previdência; em registros de folha, o credor informado pode ser o próprio órgão. A página diz isso junto ao número e não desconta nenhuma parcela, porque só a modalidade 91 identifica essas operações de forma determinística. Na coleta de 12/11/2026 a modalidade 91 somou R$ 284,8 milhões em 1.405 registros, de um total de R$ 7,81 bilhões.
 
 Até 12/11/2026 o CPF mascarado não era reconhecido, e os registros de pessoa física apareciam como “Recebedor não identificado”. A correção vale para os conjuntos coletados depois dela. Na recoleta feita em seguida, 19.205 registros (R$ 50,3 milhões) foram classificados como pessoa física e 944 (R$ 346,2 milhões) não traziam CPF nem CNPJ.
 
 Pendências: valor por habitante (depende de registrar a população do IBGE como insumo externo) e identificação do recebedor por CNPJ, que tornaria o agrupamento exato mas depende da revisão de privacidade.
+
+## Comparação entre anos
+
+`/pagamentos/comparar/` compara o ano mais recente do portal com um ano anterior (`?ano=`; por padrão, o imediatamente anterior disponível). Carregue o ano de referência com `python manage.py sync_payments --year 2025`; depois disso, a verificação em rodízio também o cobre.
+
+Só entram os meses **encerrados**: coletados ou conferidos depois do último dia do mês, no horário de Roraima. O intervalo vai de janeiro até o último mês encerrado nos dois anos, e a página explica cada mês que ficou de fora (em andamento, ano de referência mais curto, ano mais novo sem mês encerrado). Como o mês anterior ao atual ainda é recoletado, a página avisa que a diferença no último mês pode mudar. Enquanto o ano novo não tiver um mês encerrado, a comparação continua entre os dois anos anteriores. Todos os números são cálculos do InspectGovRR.
+
+| Número | Fórmula e recorte |
+| --- | --- |
+| Total, folha, parte paga a órgãos do estado e valor por mês | Mesmas somas da página de Pagamentos, em cada ano. |
+| Diferença | `atual − referência`, escrita como “a mais” ou “a menos”. |
+| Variação | `(atual − referência) / referência × 100`, com uma casa. Omitida quando o valor de referência é zero ou negativo. |
+| Tipo de despesa | Casado por `codNaturezaDespesa`, que aparece junto ao nome porque nomes se repetem entre códigos. Um código sem registros em um dos anos aparece como “Sem registros com este código”, não como zero. |
+| Órgãos | Só os códigos presentes nos dois anos, com o nome do ano atual. Os demais são listados à parte e continuam nos totais. |
+
+Os valores não são corrigidos pela inflação, e a página diz isso. Não há comparação por área: a regra de áreas vale só para 2026. Uma diferença pode vir da classificação dos registros, da organização dos órgãos ou do momento do lançamento na fonte.
 
 ## Campos usados
 
@@ -58,8 +74,15 @@ Saúde inclui os códigos `20101` e `20601`. Na coleta de verificação, o Fundo
 
 ## Operação
 
-Execute `python manage.py migrate` e depois `python manage.py sync_payments` no ambiente com acesso à API e ao banco. O comando usa o ano corrente e pode receber `--year` e `--month-end`. O início é janeiro. Uma coleta que cubra menos meses que a já publicada para o mesmo ano é rejeitada.
+Execute `python manage.py migrate` e depois `python manage.py sync_payments` no ambiente com acesso à API e ao banco. O comando recoleta o ano corrente de janeiro até o mês atual e aceita `--year`, `--month-end` e `--month` (repetível).
 
-As exportações são carregadas mês a mês com limite de 32 MiB de JSON por mês. O banco recebe os registros em lotes no conjunto em preparação. O PostgreSQL impede coletas simultâneas para o mesmo ano com um lock de sessão. A publicação usa uma transação para trocar o conjunto ativo. Uma falha preserva o último conjunto publicado. A troca mantém os registros da versão imediatamente anterior para consultas que já estavam em andamento. As execuções ficam consultáveis no admin.
+Cada mês é a unidade de publicação. Se a fonte devolver 0 registros para um mês que já tinha dados, a coleta é tratada como falha e a versão anterior continua no ar (o job de verificação falha a cada dia e o aviso de atualização não concluída fica visível até alguém agir; para aceitar um mês realmente esvaziado, rode `sync_payments --year A --month M --accept-empty`); um ano sem nenhum registro em janeiro não aparece na lista de anos. A exportação é lida aos poucos, com limite de 32 MiB de JSON por mês, e as linhas são gravadas em lotes dentro de uma transação que substitui o mês. Contagem divergente, registro inválido ou falha de rede desfazem a transação: a versão anterior do mês continua no ar, o mês fica marcado com a falha e a página avisa (`DADOS-003`). Os demais meses seguem; a coleta para após três falhas seguidas. O ano aparece de janeiro até o último mês publicado sem lacuna. O PostgreSQL impede coletas simultâneas para o mesmo ano com um lock de sessão. A situação de cada mês fica no admin.
 
-O agendamento diário usa `FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED`, desligada por padrão. A duração da coleta e a latência da página no ambiente de publicação ainda precisam ser acompanhadas.
+Com `FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED=True` (desligada por padrão), dois jobs rodam por dia:
+
+- `pagamentos` recoleta primeiro o mês atual e o anterior (`PAYMENTS_HOT_MONTHS=2`) e depois os meses que faltam no ano atual e em qualquer ano já carregado. Em janeiro, inclui dezembro. Uma falha em um mês ou ano não impede os demais: ela é relatada ao final e o job fica marcado como falho.
+- `pagamentos-verificacao` compara a contagem da fonte com a de cada mês fechado, recoleta os que divergem e mais um, o de tentativa mais antiga (uma falha conta como tentativa, para o rodízio não travar nele). Um mês com falha não impede a conferência dos outros. A contagem encontra registros incluídos ou removidos; o rodízio encontra valores alterados sem mudança de quantidade, com atraso de até um dia por mês fechado em rodízio, ou seja, até tantos dias quantos forem os meses fechados (hoje, cerca de 23).
+
+Em 16/12/2026, a verificação encontrou registros novos em quatro meses fechados de 2026 em relação à coleta de 12/11. A página mostra duas datas: “Atualizado em”, a da coleta mais antiga entre os meses exibidos, e a da última conferência de contagem (que não detecta valor alterado sem mudança de quantidade). Em 16/12/2026, em um banco local, o job diário levou cerca de 33 s com pico de 96 MiB de memória; a coleta anterior do ano inteiro levava 208 s com 159 MiB. A latência da página no ambiente de publicação ainda precisa ser acompanhada.
+
+A migração que criou a publicação por mês move o conjunto publicado para os meses e apaga as cópias substituídas. Ela não tem reversão: para voltar ao modelo anterior, restaure um backup ou recolete.

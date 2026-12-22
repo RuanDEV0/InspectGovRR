@@ -28,10 +28,6 @@
     --glyph-size: 40px;
 }
 
-.ui-glyph--xl{
-    --glyph-size: 52px;
-}
-
 /* Tons derivados da paleta (verde da marca e azul claro). */
 .tone-green{
     --tone: #12734f;

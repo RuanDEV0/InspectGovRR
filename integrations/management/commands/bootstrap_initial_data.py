@@ -8,8 +8,7 @@ from django.db import connection
 
 from contratos.models import ContractSnapshot
 from contratos.services import local_today, sync_contracts
-from integrations.models import SyncRun
-from integrations.sync.runner import run_sync
+from integrations.jobs import collect_units
 from receita_arrecadada.models import RevenueSnapshot
 from receita_arrecadada.services import current_period, sync_revenue
 from remuneracoes.models import PayrollSnapshot
@@ -41,6 +40,15 @@ class Command(BaseCommand):
     help = 'Faz a primeira carga dos conjuntos ainda ausentes no banco, sem agendador.'
 
     def handle(self, *args, **options):
+        try:
+            self.load()
+        except CommandError:
+            raise
+        except Exception as exc:
+            # O bloqueio e a conferência do que já existe falham com host e usuário do banco no texto.
+            raise CommandError(f'Carga inicial falhou: {type(exc).__name__}') from None
+
+    def load(self):
         if not settings.FIPLAN_USERNAME or not settings.FIPLAN_PASSWORD:
             raise CommandError('Carga inicial requer FIPLAN_USERNAME e FIPLAN_PASSWORD no serviço web.')
 
@@ -51,8 +59,6 @@ class Command(BaseCommand):
 
             self.stdout.write('Carga inicial Fiplan iniciada.')
             failed = []
-            year = settings.FIPLAN_SYNC_YEAR
-            nature_code = settings.FIPLAN_NATURE_CODE
             steps = (
                 (
                     'receita',
@@ -70,13 +76,9 @@ class Command(BaseCommand):
                     sync_contracts,
                 ),
                 (
-                    'unidades e credores',
-                    lambda: Unit.objects.exists() and SyncRun.objects.filter(
-                        status=SyncRun.Status.SUCCESS,
-                        fiscal_year=year,
-                        nature_code=nature_code,
-                    ).exists(),
-                    lambda: run_sync(fiscal_year=year, nature_code=nature_code),
+                    'unidades',
+                    lambda: Unit.objects.exists(),
+                    collect_units,
                 ),
             )
 

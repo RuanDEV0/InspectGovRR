@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env()
@@ -11,6 +12,11 @@ environ.Env.read_env(BASE_DIR / '.env')
 
 SECRET_KEY = env('DJANGO_SECRET_KEY')
 DEBUG = env.bool('DJANGO_DEBUG', default=False)
+# Os valores dos arquivos .env.*.example são públicos. A chave gera os identificadores públicos de pessoas
+# e fornecedores: com uma conhecida, dá para descobrir CPFs por tentativa.
+EXAMPLE_SECRET_KEYS = ('django-insecure-change-this-local-development-key', 'replace-with-a-long-random-secret')
+if not DEBUG and SECRET_KEY in EXAMPLE_SECRET_KEYS:
+    raise ValueError('DJANGO_SECRET_KEY ainda é a do arquivo de exemplo. Gere uma chave própria e aleatória.')
 
 ALLOWED_HOSTS = env.list('DJANGO_ALLOWED_HOSTS', default=[])
 for local_hostname in ('localhost', '127.0.0.1'):
@@ -38,10 +44,16 @@ FIPLAN_SYNC_YEAR = env.int('FIPLAN_SYNC_YEAR', default=2026)
 FIPLAN_NATURE_CODE = env('FIPLAN_NATURE_CODE', default='33903900')
 FIPLAN_DAILIES_AUTO_SYNC_ENABLED = env.bool('FIPLAN_DAILIES_AUTO_SYNC_ENABLED', default=False)
 FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED = env.bool('FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED', default=False)
-FIPLAN_SYNC_DIARIAS_ENABLED = env.bool('FIPLAN_SYNC_DIARIAS_ENABLED', default=False)
 FIPLAN_USERNAME = env('FIPLAN_USERNAME', default='')
 FIPLAN_PASSWORD = env('FIPLAN_PASSWORD', default='')
 
+# Token do endpoint de status (mínimo de 24 caracteres). Vazio: o endpoint responde 404.
+STATUS_API_TOKEN = env('STATUS_API_TOKEN', default='')
+# Meses recoletados a cada dia: o atual e os anteriores que a fonte ainda altera.
+PAYMENTS_HOT_MONTHS = env.int('PAYMENTS_HOT_MONTHS', default=2)
+
+if PAYMENTS_HOT_MONTHS < 1:
+    raise ValueError('PAYMENTS_HOT_MONTHS deve ser maior que zero')
 if FIPLAN_SYNC_INTERVAL_MINUTES < 1:
     raise ValueError('FIPLAN_SYNC_INTERVAL_MINUTES deve ser maior que zero')
 if FIPLAN_SYNC_YEAR < 2000 or FIPLAN_SYNC_YEAR > 9999:
@@ -56,6 +68,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'integrations',
+    'api',
     'unidades',
     'receita_arrecadada',
     'remuneracoes',
@@ -99,8 +112,16 @@ TEMPLATES = [
 WSGI_APPLICATION = 'InspectGovRR.wsgi.application'
 
 
+def _database_url():
+    try:
+        return env.db_url('DATABASE_URL')
+    except ValueError:
+        # A mensagem original repete pedaços da URL, que podem ser da senha.
+        raise ImproperlyConfigured('DATABASE_URL inválida. Confira o formato e codifique / @ : na senha.') from None
+
+
 DATABASES = {
-    'default': env.db_url('DATABASE_URL') if env('DATABASE_URL', default='') else {
+    'default': _database_url() if env('DATABASE_URL', default='') else {
         'ENGINE': 'django.db.backends.postgresql',
         "NAME": env("DB_NAME"),
         "USER": env("DB_USER"),
@@ -110,6 +131,17 @@ DATABASES = {
     }
 }
 DATABASES['default']['CONN_HEALTH_CHECKS'] = True
+
+# Cache no banco: compartilhado entre os workers e preservado quando o processo dorme.
+# O prefixo (APP_VERSION ou, no Render, o commit) evita servir, depois de um deploy, resumos montados pelo código anterior.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'portal_cache',
+        'KEY_PREFIX': (env('APP_VERSION', default='') or env('RENDER_GIT_COMMIT', default=''))[:12],
+        'OPTIONS': {'MAX_ENTRIES': 2000},
+    },
+}
 
 
 AUTH_PASSWORD_VALIDATORS = [
