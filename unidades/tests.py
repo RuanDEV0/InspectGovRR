@@ -29,6 +29,8 @@ class UnitPagesTests(TestCase):
         self.assertContains(response, 'FUNSESAU')
         self.assertNotContains(response, ',FUNSESAU')
         self.assertNotContains(response, '19104')
+        self.assertContains(response, '2 órgãos e fundos')
+        self.assertContains(response, 'href="#tipo-fundos">Fundos (1)')
 
 
 class UnitKindTests(SimpleTestCase):
