@@ -2,6 +2,8 @@
 
 from django.db import transaction
 
+from portal.formatting import mask_cpf
+
 from .models import Unit
 
 
@@ -19,7 +21,7 @@ def sync_units(client):
                 raise ValueError('Unidade Fiplan sem código ou descrição')
             Unit.objects.update_or_create(
                 code=str(code),
-                defaults={'name': name, 'acronym': item.get('sigla')},
+                defaults={'name': mask_cpf(str(name)), 'acronym': item.get('sigla')},
             )
             count += 1
     return count

@@ -1,3 +1,4 @@
+from django.templatetags.static import static
 from django.test import SimpleTestCase, TestCase
 
 from .kinds import classify
@@ -12,8 +13,8 @@ class UnitPagesTests(TestCase):
         response = self.client.get('/unidades/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '/static/css/global.css')
-        self.assertContains(response, '/static/unidades/unit.css')
+        self.assertContains(response, static('css/global.css'))
+        self.assertContains(response, static('unidades/unit.css'))
         self.assertContains(response, 'Alfa')
         self.assertContains(response, 'Zeta')
         self.assertLess(response.content.index(b'Alfa'), response.content.index(b'Zeta'))
