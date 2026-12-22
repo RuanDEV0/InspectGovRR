@@ -10,7 +10,7 @@
         {% url 'pagamentos:index' as reset_url %}
         {% include 'components/ui/empty-state.html' with title='Filtro inválido' description=filter_error action_url=reset_url action_label='Voltar aos pagamentos' only %}
     </section>
-    {% elif snapshot %}
+    {% elif has_data %}
     <section class="ui-section ui-section--tight" aria-label="Período dos pagamentos">
         <div class="payment-period">
             {% if years|length > 1 %}
@@ -39,6 +39,7 @@
                 <button class="ui-button" type="submit">Aplicar mês</button>
             </form>
         </div>
+        <p class="ui-note">Registros coletados em {{ updated_at }}; contagem conferida com a fonte em {{ verified_at }}.</p>
         {% if partial_month %}<p class="ui-note">O último mês mostra os registros disponíveis até a atualização.</p>{% endif %}
         {% if failed_update %}<p class="payment-status" role="status">{{ refresh_warning }} {{ updated_at }}.</p>{% endif %}
     </section>
@@ -59,6 +60,15 @@
             {% include 'pagamentos/_notes.html' with insight=insight partial_month=partial_month only %}
         </div>
     </section>
+
+    {% if comparison %}
+    <section class="ui-section ui-section--tight" aria-labelledby="payment-compare-title">
+        {% include 'components/ui/section-heading.html' with heading_id='payment-compare-title' title='O estado pagou mais ou menos que antes?' description='Veja os mesmos meses de dois anos lado a lado: total, folha e tipos de despesa.' only %}
+        <div class="ui-actions">
+            <a class="ui-button" href="{% url 'pagamentos:compare' %}?ano={{ comparison.reference|unlocalize }}">Comparar {{ comparison.year|unlocalize }} com {{ comparison.reference|unlocalize }}{% icon 'arrow-right' %}</a>
+        </div>
+    </section>
+    {% endif %}
 
     {% if panels %}
     <section class="ui-section ui-section--tight" id="areas" aria-labelledby="payment-areas">

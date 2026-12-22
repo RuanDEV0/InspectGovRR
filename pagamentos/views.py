@@ -1,3 +1,4 @@
+import hashlib
 from calendar import monthrange
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -14,7 +15,7 @@ from portal.formatting import LOCAL_TIME_ZONE, MONTHS, local_datetime, month_ran
 from portal.glossary import terms
 
 from .areas import AREAS, AREA_YEAR, NATURE_LABELS
-from .models import PaymentSnapshot
+from .models import Payment, PaymentMonth
 
 GLOSSARY = ('pagamento', 'unidade', 'natureza', 'credor')
 ALL_UNITS = tuple(code for _, codes in AREAS.values() for code in codes)
@@ -157,9 +158,19 @@ def label_nature(code, name):
     return NATURE_LABELS.get(code, name or (f'Natureza {code}' if code else 'Tipo de despesa não informado'))
 
 
+def data_version(periods):
+    """Muda quando qualquer mês exibido é recoletado, invalidando os resumos guardados."""
+    stamp = ','.join(f'{row.pk}:{row.fetched_at.timestamp()}' for row in periods)
+    return hashlib.sha256(stamp.encode()).hexdigest()[:16]
+
+
+def unit_names(periods):
+    return dict(Payment.objects.filter(month__in=periods).values('unit_code')
+                .annotate(name=Max('unit_name')).values_list('unit_code', 'name'))
+
+
 def index(request):
-    snapshots = PaymentSnapshot.objects.filter(status=PaymentSnapshot.Status.PUBLISHED)
-    years = list(snapshots.values_list('year', flat=True))
+    years = PaymentMonth.published_years()
     year = year_filter(request.GET['ano']) if 'ano' in request.GET else next(iter(years), None)
     context = {
         'years': years, 'year': year, 'glossary': terms(*GLOSSARY),
@@ -168,8 +179,8 @@ def index(request):
     if 'ano' in request.GET and year is None:
         return invalid_filter(request, context)
 
-    snapshot = snapshots.filter(year=year).first() if year else None
-    if snapshot is None:
+    periods = PaymentMonth.published(year) if year else []
+    if not periods:
         return render(request, 'pagamentos/index.html', context)
 
     area, unit, nature, creditor, raw_month, order = (
@@ -180,22 +191,22 @@ def index(request):
         (area and area != EVERYTHING and (not has_areas or area not in (*AREAS, OTHER)))
         or (unit and not short_filter(unit))
         or (nature and nature != UNCLASSIFIED and not short_filter(nature))
-        or (raw_month and (not short_filter(raw_month) or not 1 <= int(raw_month) <= snapshot.month_end))
-        or len(creditor) > 255
+        or (raw_month and (not short_filter(raw_month) or not 1 <= int(raw_month) <= len(periods)))
+        or len(creditor) > 255 or '\x00' in creditor  # O PostgreSQL recusa o byte nulo.
         or order not in ('', RECENT)
     ):
         return invalid_filter(request, context)
 
     month = int(raw_month) if raw_month else None
     params = {'ano': year, 'mes': month}
-    period_query = snapshot.payments.all()
-    if month:
-        start, end = date(year, month, 1), date(year, month, monthrange(year, month)[1])
-        period_query = period_query.filter(paid_on__range=(start, end))
+    shown = [periods[month - 1]] if month else periods
+    period_query = Payment.objects.filter(month__in=shown)
 
+    version = data_version(periods)
     # A lista de órgãos vem do período coletado. A soma da lista respeita o mês escolhido.
-    all_units = dict(snapshot.payments.values('unit_code').annotate(name=Max('unit_name'))
-                     .values_list('unit_code', 'name'))
+    all_units = cache.get_or_set(
+        f'pagamentos:{year}:{version}:orgaos', lambda: unit_names(periods), CACHE_SECONDS,
+    )
     if unit and (
         unit not in all_units
         or (area == OTHER and unit in ALL_UNITS)
@@ -203,25 +214,26 @@ def index(request):
     ):
         return invalid_filter(request, context)
 
-    collected = timezone.localtime(snapshot.finished_at, LOCAL_TIME_ZONE)
-    last_month = month or snapshot.month_end
+    last_month = month or len(periods)
+    collected = timezone.localtime(periods[last_month - 1].fetched_at, LOCAL_TIME_ZONE)
+    # Data em que todos os meses exibidos já haviam sido conferidos com a fonte.
+    verified_at = min(row.verified_at or row.fetched_at for row in shown)
+    collected_at = min(row.fetched_at for row in shown)
     partial_month = (collected.year, collected.month) == (year, last_month)
     last_day = collected.date() if partial_month else date(year, last_month, monthrange(year, last_month)[1])
     period = {'month': month, 'last_month': last_month, 'days': (last_day - date(year, month or 1, 1)).days + 1}
-    # Um conjunto publicado não muda: os resumos podem ser guardados até a próxima coleta.
-    cache_key = f'pagamentos:{snapshot.pk}:{snapshot.finished_at.timestamp()}:{month}'
-    failed_update = PaymentSnapshot.objects.filter(
-        year=year, id__gt=snapshot.pk, status=PaymentSnapshot.Status.FAILED, month_end__gte=snapshot.month_end,
-    ).exists()
+    cache_key = f'pagamentos:{year}:{version}:{month}'
+    failed_update = PaymentMonth.objects.filter(year=year, failed_at__isnull=False).exists()
     context.update({
-        'snapshot': snapshot,
+        'has_data': True,
         'period': month_range(year, month or 1, last_month),
-        'updated_at': local_datetime(snapshot.finished_at),
+        'updated_at': local_datetime(collected_at),
+        'verified_at': local_datetime(verified_at),
         'partial_month': partial_month,
         'failed_update': failed_update,
         'refresh_warning': PUBLIC_ERRORS['DADOS-003']['message'],
         'empty_message': PUBLIC_ERRORS['DADOS-002']['message'],
-        'months': [(n, name) for n, name in enumerate(MONTHS[:snapshot.month_end], 1)],
+        'months': [(n, name) for n, name in enumerate(MONTHS[:len(periods)], 1)],
         'month': month, 'area': area, 'unit': unit, 'nature': nature, 'creditor': creditor, 'order': order,
         'home_url': choices_url(params) + '#resumo',
         'explore_url': choices_url(params, area=EVERYTHING) + '#painel',
@@ -229,6 +241,9 @@ def index(request):
     })
 
     if not (area or unit or nature or creditor):
+        current, closed = PaymentMonth.comparable_years()
+        if current:
+            context['comparison'] = {'year': current, 'reference': max(item for item in closed if item < current)}
         context.update(cache.get_or_set(
             cache_key, lambda: landing(period_query, params, period, all_units, has_areas), CACHE_SECONDS,
         ))

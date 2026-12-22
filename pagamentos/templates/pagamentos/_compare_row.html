@@ -1,0 +1,9 @@
+{% load portal l10n %}
+<li class="payment-compare__row">
+    <h3>{{ row.label }}{% if row.code %}<small class="payment-compare__code">{{ row.code }}{% if row.official and row.official != row.label %} · {{ row.official }}{% endif %}</small>{% endif %}</h3>
+    <dl>
+        <div><dt>{{ year|unlocalize }}</dt><dd>{% if row.current is None %}Sem registros com este código{% else %}{{ row.current|brl_compact }}{% if row.current_share is not None %}<small>{{ row.current_share|brl }} de cada R$ 100</small>{% endif %}{% endif %}</dd></div>
+        <div><dt>{{ reference|unlocalize }}</dt><dd>{% if row.previous is None %}Sem registros com este código{% else %}{{ row.previous|brl_compact }}{% if row.previous_share is not None %}<small>{{ row.previous_share|brl }} de cada R$ 100</small>{% endif %}{% endif %}</dd></div>
+    </dl>
+    {% include 'pagamentos/_change.html' with item=row only %}
+</li>
