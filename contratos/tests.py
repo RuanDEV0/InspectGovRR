@@ -2,16 +2,18 @@ import json
 import os
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
+from django.apps import apps
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from integrations.management.commands.run_sync_scheduler import read_contracts_sync_enabled
+from integrations.jobs import JOBS, reload_env
 from portal.formatting import LOCAL_TIME_ZONE
 
 from .mappers import (
@@ -134,7 +136,7 @@ class ContractMapperTests(SimpleTestCase):
 
     def test_individual_document_is_masked_and_not_stored(self):
         data = aggregate(normalize_contracts([contract(1, document='12345678901')]), 2026)
-        self.assertEqual(data['suppliers'][0]['document'], '***.***.***-01')
+        self.assertEqual(data['suppliers'][0]['document'], '***.456.789-**')
         self.assertEqual(data['suppliers'][0]['cnpj'], '')
         self.assertNotIn('12345678901', json.dumps(data))
 
@@ -170,6 +172,21 @@ class ContractMapperTests(SimpleTestCase):
         self.assertNotIn('999888777', json.dumps(rows))
         with self.assertRaises(ValueError):
             normalize_inspectors({'content': []}, 1)
+
+    def test_cpf_in_source_text_is_masked_and_identifiers_are_kept(self):
+        link = 'https://sei.rr.gov.br/sei/processo.php?id_acesso_externo=12345678909'
+        row, = normalize_contracts([contract(
+            1, nomeContratado='FULANO DE TAL 12345678909', objetoDoContrato='Locação de 123.456.789-09',
+            numeroProcessoSei='22101000123/2026', linkProcessoSei=link,
+        )])
+        self.assertEqual(row['name'], 'FULANO DE TAL ***.456.789-**')
+        self.assertEqual(row['subject'], 'Locação de ***.456.789-**')
+        self.assertEqual((row['sei_number'], row['sei_url']), ('22101000123/2026', link))
+        self.assertEqual(row['document'], '12345678000190')
+        person, = normalize_inspectors([inspector(1, name='Maria 12345678909', lotacaoFiscal='123.456.789-09')], 1)
+        self.assertEqual((person['name'], person['unit']), ('Maria ***.456.789-**', '***.456.789-**'))
+        change, = normalize_additives([additive(1, justificativa='CPF 123.456.789-09')], 1)
+        self.assertEqual(change['reason'], 'CPF ***.456.789-**')
 
     def test_history_drops_future_years_and_rejects_duplicates(self):
         rows = normalize_history([history_row(2027), history_row(2026), history_row(2025)], 2026)
@@ -229,7 +246,7 @@ class ContractSyncTests(TestCase):
         sync_contract_details(2026, client=client)
         self.assertEqual(client.detail_calls, [('additives', 1), ('inspectors', 1)])
 
-        later = timezone.now() + timedelta(days=8)
+        later = timezone.now() + timedelta(days=31)
         self.assertEqual(sync_contract_details(2026, client=client, now=later)['updated'], 2)
 
     def test_details_stop_after_consecutive_failures_and_keep_saved(self):
@@ -254,9 +271,27 @@ class ContractSyncTests(TestCase):
         with TemporaryDirectory() as folder, override_settings(BASE_DIR=Path(folder)), patch.dict(os.environ, {}, clear=True):
             path = Path(folder) / '.env'
             path.write_text('FIPLAN_USERNAME=test\nFIPLAN_PASSWORD=test\n')
-            self.assertTrue(read_contracts_sync_enabled())
+            reload_env()
+            self.assertTrue(JOBS['contratos'].enabled())
             path.write_text('FIPLAN_CONTRACTS_AUTO_SYNC_ENABLED=False\n')
-            self.assertFalse(read_contracts_sync_enabled())
+            reload_env()
+            self.assertFalse(JOBS['contratos'].enabled())
+
+
+class MaskStoredCpfTests(TestCase):
+    def test_migration_masks_what_was_already_stored(self):
+        sync_contracts(client=FakeContractsClient([contract(1)]), year=2026)
+        Contract.objects.update(supplier_name='FULANO 12345678909')
+        ContractSnapshot.objects.update(suppliers=[{'id': '12345678909', 'name': 'FULANO 12345678909'}])
+        ContractDetail.objects.create(
+            contract_id=1, signature='x', inspectors=[{'name': '123.456.789-09'}], fetched_at=timezone.now(),
+        )
+        import_module('contratos.migrations.0002_mask_cpf').mask_stored_cpf(apps, None)
+        self.assertEqual(Contract.objects.get().supplier_name, 'FULANO ***.456.789-**')
+        self.assertEqual(
+            ContractSnapshot.objects.get().suppliers, [{'id': '12345678909', 'name': 'FULANO ***.456.789-**'}],
+        )
+        self.assertEqual(ContractDetail.objects.get().inspectors, [{'name': '***.456.789-**'}])
 
 
 class ContractPageTests(TestCase):
@@ -276,7 +311,7 @@ class ContractPageTests(TestCase):
         self.assertContains(response, 'Fica com 70% do valor contratado por Órgão 17101')
         self.assertContains(response, 'Atende 2 órgãos de 2 áreas')
         self.assertContains(response, 'cnpj=11111111000111')
-        self.assertContains(response, 'CPF ***.***.***-01')
+        self.assertContains(response, 'CPF ***.456.789-**')
         self.assertNotContains(response, '12345678901')
 
     def test_agency_filter_scopes_values(self):
