@@ -13,8 +13,8 @@ from portal.formatting import LOCAL_TIME_ZONE
 from .comparison import change
 from .models import Payment, PaymentMonth
 from .probe import check_filters, probe_month, summarize
+from .selectors import PAYROLL
 from .services import PaymentSyncError, refresh_payments, sync_payments, verify_payments
-from .views import PAYROLL
 
 TODAY = date(2026, 2, 20)
 CPF = '123.456.789-09'
@@ -324,9 +324,13 @@ class PaymentPageTests(TestCase):
         sync_payments(today=TODAY, month_end=1, client=FixtureAPI({1: records}))
         with self.assertRaises(PaymentSyncError):
             sync_payments(today=TODAY, client=FixtureAPI({1: records}, {2: 1}))
-        response = self.client.get(reverse('pagamentos:index'), {'ano': '2026', 'area': 'saude'})
+        url = reverse('pagamentos:index')
+        summary = self.client.get(url, {'ano': '2026', 'area': 'saude'})
+        self.assertContains(summary, 'A última atualização não foi concluída')
+        response = self.client.get(url, {'ano': '2026', 'area': 'saude', 'ver': 'registros'})
         self.assertContains(response, 'A última atualização não foi concluída')
         self.assertIn('area=saude', response.context['next_url'])
+        self.assertIn('ver=registros', response.context['next_url'])
         self.assertEqual(response.context['record_count'], 16)
 
     def test_landing_summarizes_state_and_compares_areas(self):
@@ -342,18 +346,26 @@ class PaymentPageTests(TestCase):
         insight = response.context['insight']
         self.assertEqual((insight['days'], insight['per_day'], insight['internal']),
                          (31, Decimal('64.52'), Decimal('100.00')))
-        self.assertEqual([part['share'] for part in insight['slices']],
-                         [Decimal('50.00'), Decimal('45.00'), Decimal('5.00')])
         self.assertEqual(insight['top'][0].amount, Decimal('900.00'))
-        health = response.context['panels'][0]['insight']
-        self.assertEqual((health['total'], health['of_state'], health['payroll_share']),
-                         (Decimal('1300.00'), Decimal('65.00'), Decimal('69.23')))
-        self.assertEqual([(item['creditor_name'], item['total']) for item in health['recipients']],
-                         [('Empresa de teste', Decimal('400.00'))])
-        self.assertIsNone(response.context['panels'][1]['insight'])
-        self.assertContains(response, 'Saúde, segurança e educação')
-        self.assertContains(response, 'style="width: 50.00%"')
+        rows = response.context['breakdown']['rows']
+        self.assertEqual([(item['title'], item['total'], item['share']) for item in rows], [
+            ('Saúde', Decimal('1300.00'), Decimal('65.00')),
+            ('Segurança pública', None, None),
+            ('Educação', None, None),
+            ('Demais órgãos', Decimal('700.00'), Decimal('35.00')),
+        ])
+        self.assertContains(response, 'Por área')
+        self.assertContains(response, 'Sem registros no período')
+        self.assertContains(response, 'style="width: 65.00%"')
         self.assertNotContains(response, 'Pessoa identificável')
+
+        health = self.client.get(url, {'ano': '2026', 'mes': '1', 'area': 'saude'}).context
+        self.assertEqual(
+            (health['insight']['total'], health['insight']['of_state'], health['insight']['payroll_share']),
+            (Decimal('1300.00'), Decimal('65.00'), Decimal('69.23')),
+        )
+        self.assertEqual([(item['title'], item['total']) for item in health['recipients']],
+                         [('Empresa de teste', Decimal('400.00'))])
 
     def test_area_panel_leads_to_recipient_records_sorted_by_value(self):
         sync_payments(today=TODAY, client=FixtureAPI({
@@ -366,7 +378,7 @@ class PaymentPageTests(TestCase):
         self.assertEqual([item['total'] for item in insight['months']], [Decimal('350.00'), Decimal('900.00')])
         self.assertEqual(insight['peak_month']['name'], 'Fevereiro')
         self.assertContains(response, 'Quem mais recebeu fora da folha de pagamento?')
-        self.assertIn('credor=Empresa+de+teste', insight['recipients'][0]['url'])
+        self.assertIn('credor=Empresa+de+teste', response.context['recipients'][0]['url'])
         response = self.client.get(url, {'ano': '2026', 'area': 'saude', 'credor': 'Empresa de teste'})
         self.assertIsNone(response.context['insight'])
         self.assertEqual((response.context['total'], response.context['record_count']), (Decimal('1200.00'), 2))
@@ -376,13 +388,14 @@ class PaymentPageTests(TestCase):
         self.assertEqual(recent.context['page'][0].amount, Decimal('900.00'))
         self.assertEqual(self.client.get(url, {'ano': '2026', 'ordem': 'x'}).status_code, 400)
 
-    def test_split_is_skipped_when_a_sum_is_negative(self):
+    def test_parts_are_skipped_when_a_sum_is_negative(self):
         sync_payments(today=TODAY, month_end=1, client=FixtureAPI({1: [
             row(), row(20601000126000002, codNaturezaDespesa=33903900, valorPagamento='-0.20'),
         ]}))
-        response = self.client.get(reverse('pagamentos:index'))
-        self.assertEqual(response.context['insight']['slices'], [])
-        self.assertNotContains(response, 'De cada R$ 100 pagos pelo estado')
+        response = self.client.get(reverse('pagamentos:index'), {'area': 'saude'})
+        rows = response.context['breakdown']['rows']
+        self.assertEqual([(item['share'], item['width']) for item in rows], [(None, ''), (None, '')])
+        self.assertNotContains(response, 'de cada R$ 100 da área')
 
 
 class SourceProbeTests(SimpleTestCase):
@@ -433,6 +446,130 @@ def publish(year, month, rows, *, collected=None):
     return period
 
 
+class PaymentSliceTests(TestCase):
+    """Cada recorte abre no resumo; a lista de registros é pedida."""
+
+    url = reverse_lazy('pagamentos:index')
+
+    def load(self):
+        publish(2026, 1, [
+            ('20601', '600.00', '33903900', ''), ('20101', '100.00', '33903000', ''),
+            ('17101', '200.00', '33903900', ''), ('17601', '50.00', '31901100', PAYROLL),
+            ('13101', '40.00', '33903900', ''), ('19101', '0.00', '33903900', ''),
+        ])
+
+    def test_root_opens_with_totals_and_areas_without_a_record_list(self):
+        self.load()
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['breakdown']['title'], 'Por área')
+        self.assertEqual([item['title'] for item in response.context['breakdown']['rows']],
+                         ['Saúde', 'Segurança pública', 'Educação', 'Demais órgãos'])
+        self.assertNotIn('page', response.context)
+        self.assertNotContains(response, 'Todos os pagamentos deste recorte')
+        self.assertContains(response, 'Ver os 6 registros')
+
+    def test_zero_is_shown_as_value_and_absence_as_text(self):
+        self.load()
+        rows = self.client.get(self.url).context['breakdown']['rows']
+        self.assertEqual((rows[1]['total'], rows[1]['value']), (Decimal('0.00'), 'R$ 0,00'))
+        publish(2025, 1, [('20601', '1.00', '', '')])
+        PaymentMonth.objects.filter(year=2025).delete()
+        Payment.objects.filter(unit_code='19101').delete()
+        rows = self.client.get(self.url, {'area': 'todos'}).context['breakdown']['rows']
+        self.assertEqual((rows[1]['total'], rows[1]['value']), (None, 'Sem registros no período'))
+
+    def test_a_single_unit_step_is_skipped(self):
+        publish(2026, 1, [('20601', '10.00', '33903900', ''), ('13101', '5.00', '33903900', '')])
+        response = self.client.get(self.url, {'area': 'saude'})
+        self.assertEqual(response.context['breakdown']['title'], 'Por tipo de despesa')
+        self.assertContains(response, 'Só este órgão tem registros no período: Órgão 20601.')
+        self.assertEqual([step['label'] for step in response.context['trail']], ['Estado inteiro', 'Saúde'])
+        self.assertIn('despesa=33903900', response.context['breakdown']['rows'][0]['url'])
+
+    def test_old_list_addresses_stay_in_the_list_after_sorting_or_removing_the_month(self):
+        self.load()
+        for params in ({'ordem': 'recentes'}, {'pagina': '1', 'mes': '1'}):
+            with self.subTest(params=params):
+                context = self.client.get(self.url, {'area': 'saude', **params}).context
+                urls = [context['by_value_url'], *[chip['url'] for chip in context['chips'] if chip.get('url')]]
+                for url in urls:
+                    self.assertTrue(self.client.get(self.url + url).context['listing'], url)
+
+    def test_empty_period_keeps_the_agency_when_opening_all_months(self):
+        self.load()
+        publish(2026, 2, [('20601', '1.00', '33903900', '')])
+        context = self.client.get(self.url, {'mes': '2', 'orgao': '13101'}).context
+        self.assertIn('orgao=13101', context['all_months_url'])
+        self.assertNotIn('mes=', context['all_months_url'])
+
+    def test_expense_types_are_shown_per_hundred_when_the_split_is_by_area(self):
+        self.load()
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['slices']['parts'][0]['name'], response.context['nature_list'][0]['title'])
+        self.assertContains(response, 'Cálculo do portal')
+        self.assertIsNone(self.client.get(self.url, {'area': 'saude', 'orgao': '20601'}).context['slices'])
+
+    def test_trail_keeps_year_and_month_on_every_level(self):
+        self.load()
+        response = self.client.get(self.url, {'ano': '2026', 'mes': '1', 'orgao': '17101'})
+        trail = response.context['trail']
+        self.assertEqual([step['label'] for step in trail], ['Estado inteiro', 'Educação', 'Órgão 17101'])
+        self.assertEqual([step['url'] for step in trail[:2]], [
+            '?ano=2026&mes=1#resumo', '?ano=2026&mes=1&area=educacao#resumo',
+        ])
+        self.assertTrue(trail[-1]['current'])
+        self.assertEqual(response.context['breakdown']['title'], 'Por tipo de despesa')
+
+    def test_year_without_area_rule_splits_by_unit(self):
+        publish(2025, 1, [(f'1000{number}', f'{number}.00', '33903900', '') for number in range(1, 9)])
+        response = self.client.get(self.url)
+        breakdown = response.context['breakdown']
+        self.assertEqual(breakdown['title'], 'Por órgão')
+        self.assertEqual((len(breakdown['shown']), len(breakdown['rest'])), (6, 2))
+        self.assertContains(response, 'Ver os demais (2)')
+
+    def test_records_are_requested_and_old_addresses_still_open_them(self):
+        publish(2026, 1, [('20601', '10.00', '33903900', '')] * 17)
+        summary = self.client.get(self.url, {'area': 'saude'})
+        self.assertEqual(summary.context['record_count'], 17)
+        listing = self.client.get(self.url, {'area': 'saude', 'ver': 'registros'})
+        self.assertEqual(listing.context['page'].paginator.count, 17)
+        self.assertEqual(listing.context['trail'][-1]['label'], 'Registros')
+        old = self.client.get(self.url, {'area': 'saude', 'pagina': '2'})
+        self.assertEqual((old.context['page'].number, len(old.context['page'])), (2, 2))
+        beyond = self.client.get(self.url, {'pagina': '99'})
+        self.assertEqual(beyond.context['page'].number, 2)
+
+    def test_rejects_unknown_parameters(self):
+        self.load()
+        for params in ({'ver': 'abc'}, {'credor': 'a\x00b'}, {'mes': '13'}, {'area': 'x'}, {'ordem': 'x'}):
+            with self.subTest(params=params):
+                self.assertContains(self.client.get(self.url, params), 'Filtro inválido', status_code=400)
+
+    def test_current_month_is_marked_as_partial(self):
+        publish(2026, 1, [('20601', '10.00', '33903900', '')], collected=local_moment(2026, 1, 20))
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['period'], 'Janeiro de 2026 · janeiro parcial')
+        self.assertEqual(response.context['month_rows'][-1]['tone'], 'muted')
+        self.assertContains(response, 'mês em andamento')
+
+    def test_changing_the_year_in_the_form_drops_the_previous_slice(self):
+        self.load()
+        publish(2025, 1, [('20601', '1.00', '', '')])
+        response = self.client.get(self.url, {'ano': '2025', 'de': '2026', 'mes': '1', 'area': 'saude'})
+        self.assertRedirects(response, f'{self.url}?ano=2025&mes=1')
+        kept = self.client.get(self.url, {'ano': '2026', 'de': '2026', 'area': 'saude'})
+        self.assertEqual(kept.status_code, 200)
+
+    def test_page_without_data_has_no_numbers_index_or_record_link(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Ainda não há dados importados')
+        for key in ('figures', 'nav', 'records_url', 'how'):
+            with self.subTest(key=key):
+                self.assertNotIn(key, response.context)
+        self.assertNotContains(response, 'como-ler')
+
+
 class PaymentComparisonTests(TestCase):
     url = reverse_lazy('pagamentos:compare')
 
@@ -478,7 +615,7 @@ class PaymentComparisonTests(TestCase):
         self.assertContains(response, 'Sem registros neste ano')  # modalidade 91 inexistente nos dois anos
         self.assertNotContains(response, 'Não informado')
         self.assertContains(response, 'Registros coletados em')
-        self.assertContains(response, 'contagem conferida com a fonte em')
+        self.assertContains(response, 'Contagem conferida com a fonte em')
 
     def test_explains_every_month_left_out(self):
         publish(2025, 1, [('20101', '1.00', '', '')])

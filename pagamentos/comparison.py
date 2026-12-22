@@ -6,21 +6,22 @@ Todos os números são cálculos do portal sobre os registros importados.
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.cache import cache
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Max, Sum
 from django.shortcuts import render
 
 from portal.errors import PUBLIC_ERRORS
-from portal.formatting import MONTHS, local_datetime, month_range, percentage
+from portal.formatting import MONTHS, brl, brl_compact, local_datetime, month_range, percentage
 from portal.glossary import terms
+from portal.modules import current_module
 
 from .areas import NATURE_LABELS
 from .models import Payment, PaymentMonth
+from .selectors import CACHE_SECONDS, bar_width, data_version, label_nature, per_hundred, summary, year_filter
 from .services import hot_months, local_today
-from .views import (
-    CACHE_SECONDS, INTERNAL, PAYROLL, bar_width, data_version, label_nature, per_hundred, year_filter,
-)
 
 GLOSSARY = ('pagamento', 'natureza', 'unidade', 'exercicio')
+READ = 'Valores sem correção pela inflação. Uma diferença entre os anos não indica irregularidade.'
+SHOWN_NATURES = 8
 TENTH = Decimal('0.1')
 # Aumente quando mudar o formato do resultado guardado em cache.
 CACHE_FORMAT = 2
@@ -49,12 +50,8 @@ def grouped(query, field, name):
 
 def year_summary(periods):
     query = Payment.objects.filter(month__in=periods)
-    sums = query.aggregate(
-        total=Sum('amount'), count=Count('pk'),
-        payroll=Sum('amount', filter=Q(expense_type=PAYROLL)), internal=Sum('amount', filter=INTERNAL),
-    )
     return {
-        **sums,
+        **summary(query),
         'months': [row.total for row in periods],
         'natures': grouped(query, 'nature_code', 'nature_name'),
         'units': grouped(query, 'unit_code', 'unit_name'),
@@ -190,6 +187,65 @@ def resolve_comparison(raw_year=None):
     }
 
 
+def amount_text(value, missing, share=None):
+    if value is None:
+        return missing
+    return brl_compact(value) + (f' ({brl(share)} de cada R$ 100)' if share is not None else '')
+
+
+def difference_text(item):
+    """A diferença em palavras e, quando há base, o percentual."""
+    if item['difference'] is None:
+        return 'Sem base para calcular', ''
+    if not item['direction']:
+        return 'Mesmo valor nos dois anos', ''
+    percent = f'{item["percent"]}%' if item['percent'] else ''
+    return f'{brl_compact(item["difference"])} {item["direction"]}', percent
+
+
+def compare_row(title, item, years, missing, details=()):
+    """Uma linha com os dois valores e a diferença, pronta para components/ui/row.html."""
+    sides = [
+        f'{year}: {amount_text(item[side], missing, item.get(f"{side}_share"))}'
+        for year, side in zip(years, ('current', 'previous'), strict=True)
+    ]
+    value, note = difference_text(item)
+    return {'title': title, 'subtitle': ' · '.join([*details, *sides]), 'value': value, 'note': note}
+
+
+def display_rows(data, years):
+    """O resultado em linhas de tela. Os números continuam os de ``data``, que a API também usa."""
+    missing_code, missing_year = 'Sem registros com este código', 'Sem registros neste ano'
+    natures = [
+        compare_row(row['label'], row, years, missing_code,
+                    [text for text in (row['code'], row['official']) if text and text != row['label']])
+        for row in data['natures']
+    ]
+    return {
+        'group_rows': [
+            compare_row('Folha de pagamento', data['payroll'], years, missing_year),
+            compare_row('Parte paga a órgãos do próprio estado', data['internal'], years, missing_year),
+        ],
+        'month_rows': [
+            {**compare_row(item['name'], item, years, missing_year),
+             'current_width': item['current_width'], 'previous_width': item['previous_width']}
+            for item in data['months']
+        ],
+        'nature_rows': natures[:SHOWN_NATURES],
+        'nature_rest': natures[SHOWN_NATURES:],
+        'unit_rows': [compare_row(row['label'], row, years, missing_code, [row['code']]) for row in data['units']],
+    }
+
+
+def compare_figures(data, year, reference):
+    return [
+        {'label': f'Total em {year}', 'value': data['total']['current'], 'kind': 'money'},
+        {'label': f'Total em {reference}', 'value': data['total']['previous'], 'kind': 'money'},
+        {'label': f'Pagamentos registrados em {year}', 'value': data['count']['current'], 'kind': 'count'},
+        {'label': f'Pagamentos registrados em {reference}', 'value': data['count']['previous'], 'kind': 'count'},
+    ]
+
+
 def compare(request):
     context = {'glossary': terms(*GLOSSARY), 'unavailable_message': PUBLIC_ERRORS['DADOS-004']['message']}
     try:
@@ -201,12 +257,21 @@ def compare(request):
             return render(request, 'pagamentos/compare.html', context, status=400)
         return render(request, 'pagamentos/compare.html', context)
     year, reference, months = result['year'], result['reference'], result['months']
+    updated_at = local_datetime(result['collected_at'])
     context.update({
         **result,
+        **display_rows(result['data'], (year, reference)),
         'period': month_range(year, 1, months),
         'previous_period': month_range(reference, 1, months),
-        'updated_at': local_datetime(result['collected_at']),
-        'verified_at': local_datetime(result['verified_at']),
-        'refresh_warning': PUBLIC_ERRORS['DADOS-003']['message'],
+        'updated_at': updated_at,
+        'warning': f'{PUBLIC_ERRORS["DADOS-003"]["message"]} {updated_at}.' if result['failed_update'] else '',
+        'figures': compare_figures(result['data'], year, reference),
+        'read': READ,
+        'how': {
+            'source_name': current_module('pagamentos').official,
+            'updated_at': updated_at, 'verified_at': local_datetime(result['verified_at']),
+        },
+        'nav': [('Total', 'total'), ('Folha', 'folha'), ('Mês a mês', 'meses'), ('Tipos de despesa', 'despesas'),
+                ('Órgãos', 'orgaos'), ('Como ler', 'como-ler')],
     })
     return render(request, 'pagamentos/compare.html', context)
