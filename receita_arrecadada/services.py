@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from integrations.fiplan_api.client import FiplanClient
-from portal.formatting import LOCAL_TIME_ZONE
+from portal.formatting import LOCAL_TIME_ZONE, mask_cpf
 
 from .models import RevenueSnapshot
 
@@ -32,7 +32,7 @@ def normalize_ranking(payload, fiscal_year):
             if raw_code is None or raw_name is None:
                 raise ValueError('Unidade orçamentária ausente')
             code = str(raw_code).strip()
-            name = str(raw_name).strip()
+            name = mask_cpf(str(raw_name).strip())
             year = int(item['codExercicio'])
             amount = Decimal(str(item['valorRealizacaoMes']))
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:

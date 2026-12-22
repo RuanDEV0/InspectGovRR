@@ -28,11 +28,13 @@
             if (!response.ok) throw new Error(response.status);
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
             const panel = document.getElementById('daily-panel');
-            panel.innerHTML = page.getElementById('daily-panel').innerHTML;
+            panel.replaceChildren(...page.getElementById('daily-panel').childNodes);
+            // As abas guardam o lugar escolhido no endereço.
+            document.getElementById('daily-tabs').replaceChildren(...page.getElementById('daily-tabs').childNodes);
             select(link.dataset.dailyPlace);
             link.focus({ preventScroll: true });
             history.replaceState(null, '', url);
-            if (matchMedia('(max-width: 900px)').matches) panel.scrollIntoView({ block: 'nearest' });
+            if (matchMedia('(max-width: 1020px)').matches) panel.scrollIntoView({ block: 'nearest' });
         } catch {
             location.href = url;
         }

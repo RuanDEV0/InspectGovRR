@@ -1,0 +1,7 @@
+<div class="ui-terms">
+    <h2>Termos desta página</h2>
+    <ul>
+        {% url 'glossary' as glossary_url %}
+        {% for item in terms %}<li><a href="{{ glossary_url }}#{{ item.slug }}">{{ item.term }}</a></li>{% endfor %}
+    </ul>
+</div>

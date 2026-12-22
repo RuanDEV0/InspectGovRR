@@ -1,43 +1,5 @@
 from django.db import models
 
-class Daily(models.Model):
-    unit = models.ForeignKey('unidades.Unit', on_delete=models.CASCADE, related_name='daily_units')
-    code_api = models.CharField(max_length=50, unique=True)
-
-    recipient_name = models.CharField(max_length=100)
-    recipient_cpf = models.CharField(max_length=20, blank=True, null=True)
-    position  = models.CharField(max_length=50, blank=True, null=True)
-
-    date_inicied = models.DateField()
-    date_return = models.DateField()
-    value = models.DecimalField(decimal_places=2, max_digits=12, help_text="Valor total da diaria")
-
-    reason = models.TextField(blank=True, null=True)
-    destination = models.CharField(max_length=255, blank=True, null=True)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        indexes = [
-            models.Index(fields=['date_inicied']),
-            models.Index(fields=['unit']),
-        ]
-
-    def __str__(self):
-        return f"{self.date_inicied} - {self.recipient_name} - {self.value}"
-
-class Credor(models.Model):
-    # Dados anteriores à sincronização por período; mantidos para preservar registros.
-    name = models.CharField(max_length=255)
-    cnpj = models.CharField(max_length=14)
-    total_liquidado = models.DecimalField(max_digits=12, decimal_places=2)
-    total_pago = models.DecimalField(max_digits=12, decimal_places=2)
-    quantidade_pagamentos = models.IntegerField()
-
-    def __str__(self):
-        return f"{self.name} ({self.cnpj})"
-
 
 class CreditorSnapshot(models.Model):
     run = models.ForeignKey('SyncRun', on_delete=models.CASCADE, related_name='creditor_snapshots')
@@ -81,3 +43,47 @@ class SyncRun(models.Model):
 
     class Meta:
         ordering = ['-started_at']
+
+
+class JobSetting(models.Model):
+    """O que o agendador viu na última passada: coleta habilitada e intervalo.
+
+    O web não tem as flags do worker; o status lê este registro em vez do ambiente.
+    """
+
+    job = models.CharField('coleta', max_length=40, unique=True)
+    enabled = models.BooleanField('habilitada')
+    interval_seconds = models.PositiveIntegerField('intervalo (s)', null=True, blank=True)
+    seen_at = models.DateTimeField('visto em')
+
+    class Meta:
+        verbose_name = 'configuração de coleta'
+        verbose_name_plural = 'configurações de coleta'
+
+    def __str__(self):
+        return self.job
+
+
+class JobRun(models.Model):
+    """Histórico das coletas agendadas. Não guarda mensagem, parâmetro nem dado pessoal."""
+
+    class Status(models.TextChoices):
+        RUNNING = 'running', 'Em andamento'
+        SUCCESS = 'success', 'Concluída'
+        FAILED = 'failed', 'Falhou'
+
+    job = models.CharField('coleta', max_length=40)
+    status = models.CharField('situação', max_length=10, choices=Status.choices, default=Status.RUNNING)
+    started_at = models.DateTimeField('início', auto_now_add=True)
+    finished_at = models.DateTimeField('fim', null=True, blank=True)
+    counts = models.JSONField('contagens', default=dict)
+    error_type = models.CharField('tipo de erro', max_length=80, blank=True)
+
+    class Meta:
+        ordering = ('-started_at', '-id')
+        indexes = [models.Index(fields=('job', '-started_at'), name='jobrun_job_started_idx')]
+        verbose_name = 'execução de coleta'
+        verbose_name_plural = 'execuções de coleta'
+
+    def __str__(self):
+        return f'{self.job} em {self.started_at:%d/%m/%Y %H:%M}'

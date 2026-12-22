@@ -1,0 +1,13 @@
+<section id="maiores" aria-labelledby="payment-top">
+    {% include 'components/ui/section-heading.html' with heading_id='payment-top' title='Quais foram os maiores pagamentos?' only %}
+    <ol class="payment-records">
+        {% for row in rows|slice:':3' %}{% include 'pagamentos/_record.html' with row=row only %}{% endfor %}
+    </ol>
+    {% if rows|length > 3 %}
+    <details class="ui-more"><summary>Ver os maiores pagamentos seguintes, até o {{ rows|length }}º</summary>
+        <ol class="payment-records" start="4">
+            {% for row in rows|slice:'3:' %}{% include 'pagamentos/_record.html' with row=row only %}{% endfor %}
+        </ol>
+    </details>
+    {% endif %}
+</section>

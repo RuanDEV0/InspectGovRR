@@ -13,6 +13,8 @@ from statistics import median
 
 from django.utils.crypto import salted_hmac
 
+from portal.formatting import mask_cpf
+
 from .destinations import ABROAD, BRAZIL, RORAIMA, SCOPES, UNKNOWN, classify, fold, place_slug
 
 SEI_PREFIX = 'https://sei.rr.gov.br/'
@@ -84,21 +86,26 @@ def parse_date(value):
         raise ValueError('Data de viagem inválida') from exc
 
 
-def text(value):
+def plain(value):
+    """Texto como veio, para documento, número e link. O que for exibido passa por text()."""
     return str(value or '').strip()
+
+
+def text(value):
+    return mask_cpf(plain(value))
 
 
 def optional_amount(value):
     """Quantidade e valor da diária só explicam a conta: um valor ilegível vira "não informado"."""
     try:
-        return amount(text(value).replace(',', '.') or None)
+        return amount(plain(value).replace(',', '.') or None)
     except ValueError:
         return None
 
 
 def clean_reason(value):
     """Limpa o motivo sem reescrevê-lo: entidades HTML, caracteres soltos e texto todo em maiúsculas."""
-    reason = html.unescape(text(value)).replace('​', '').replace('¿', ' – ')
+    reason = html.unescape(plain(value)).replace('​', '').replace('¿', ' – ')
     reason = re.sub(r'[\x80-\x9f]', '', reason)
     reason = re.sub(r'\s+', ' ', reason).strip()
     letters = [char for char in reason if char.isalpha()]
@@ -108,7 +115,7 @@ def clean_reason(value):
         for noun in PROPER_NOUNS:
             reason = re.sub(rf'\b{noun}\b', noun, reason, flags=re.IGNORECASE)
         reason = re.sub(r'\brr\b', 'RR', reason)
-    return reason
+    return mask_cpf(reason)
 
 
 def classify_reason(reason):
@@ -128,7 +135,7 @@ def status_of(paid, reversed_amount):
 def normalize(item, year):
     if not isinstance(item, dict) or item.get('cdExercicio') != year:
         raise ValueError('Registro de diária com exercício divergente')
-    document = re.sub(r'\D', '', text(item.get('cpfCnpjCredor')))
+    document = re.sub(r'\D', '', plain(item.get('cpfCnpjCredor')))
     name = text(item.get('nomeCredor'))
     unit = text(item.get('cdUnidadeOrcamentaria'))
     agency = text(item.get('dsUnidadeOrcamentaria'))
@@ -153,10 +160,10 @@ def normalize(item, year):
     destination = text(item.get('localidade'))
     scope, places = classify(destination)
     reason = clean_reason(item.get('motivo'))
-    link = text(item.get('link'))
+    link = plain(item.get('link'))
     return {
         'kind': 'trip',
-        'commitment': text(item.get('numeroEmpenho')),
+        'commitment': plain(item.get('numeroEmpenho')),
         'person_id': salted_hmac('daily-person', document).hexdigest()[:32],
         'name': name, 'role': text(item.get('cargo')),
         'unit': unit, 'agency': agency, 'acronym': acronym,

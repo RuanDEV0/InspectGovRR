@@ -1,0 +1,169 @@
+{% extends 'module.html' %}
+{% load static portal l10n %}
+
+{% block title %}Pagamentos · Transparência Cidadã{% endblock %}
+{% block css %}<link rel="stylesheet" href="{% static 'pagamentos/index.css' %}">{% endblock %}
+
+{% block bar %}
+{% if trail %}<div class="module-bar"><div class="ui-container">{% include 'components/ui/trail.html' with steps=trail only %}</div></div>{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if filter_error %}
+    {% url 'pagamentos:index' as reset_url %}
+    {% include 'components/ui/empty-state.html' with title='Filtro inválido' description=filter_error action_url=reset_url action_label='Voltar aos pagamentos' only %}
+{% elif has_data %}
+    {% if warning %}{% include 'components/ui/alert.html' with text=warning only %}{% endif %}
+
+    {% scope chips=chips %}
+        <div class="ui-field"><label for="payment-year">Ano</label>
+            <select name="ano" id="payment-year">
+                {% for option in years %}<option value="{{ option|unlocalize }}"{% if option == year %} selected{% endif %}>{{ option|unlocalize }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="ui-field"><label for="payment-month">Mês do pagamento</label>
+            <select name="mes" id="payment-month">
+                <option value="">Todos os meses</option>
+                {% for number, name in months %}<option value="{{ number }}"{% if number == month %} selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+        </div>
+        {% for name, value in keep %}<input type="hidden" name="{{ name }}" value="{{ value|unlocalize }}">{% endfor %}
+    {% endscope %}
+
+    {% if listing %}
+    <section id="resumo" aria-labelledby="payment-summary">
+        {% include 'components/ui/section-heading.html' with heading_id='payment-summary' title=scope_title only %}
+        {% if nature_label or creditor %}<p>{{ nature_label }}{% if nature_label and creditor %} · {% endif %}{{ creditor }}</p>{% endif %}
+        {% if figures %}{% include 'components/ui/figures.html' with items=figures only %}{% endif %}
+    </section>
+
+    <section id="registros" tabindex="-1" aria-labelledby="payment-records">
+        {% include 'components/ui/section-heading.html' with heading_id='payment-records' title='Todos os pagamentos deste recorte' only %}
+        {% if record_count %}
+        <p class="payment-sort">Ordenar:
+            <a class="ui-link" href="{{ by_value_url }}"{% if not order %} aria-current="true"{% endif %}>maiores valores</a>
+            <a class="ui-link" href="{{ by_date_url }}"{% if order %} aria-current="true"{% endif %}>mais recentes</a>
+        </p>
+        <ul class="payment-records">
+            {% for row in page %}{% include 'pagamentos/_record.html' with row=row only %}{% endfor %}
+        </ul>
+        {% include 'components/ui/pager.html' with page=page previous_url=previous_url next_url=next_url only %}
+        {% else %}
+        {% include 'components/ui/empty-state.html' with heading_level='3' title='Sem registros neste recorte' description=empty_message action_url=home_url action_label='Voltar ao resumo dos pagamentos' only %}
+        {% endif %}
+    </section>
+    {% elif insight %}
+    <section id="resumo" aria-labelledby="payment-summary">
+        {% include 'components/ui/section-heading.html' with heading_id='payment-summary' title=scope_title|add:': quanto foi pago?' only %}
+        {% include 'components/ui/figures.html' with items=figures only %}
+        <details class="ui-more">
+            <summary>Como calculamos</summary>
+            {% include 'pagamentos/_notes.html' with insight=insight partial_month=partial_month only %}
+        </details>
+        {% if area_units %}
+        <details class="ui-more">
+            <summary>Órgãos e fundos incluídos em {{ scope_title }} ({{ area_units|length }})</summary>
+            <ul>{% for name in area_units %}<li>{{ name }}</li>{% endfor %}</ul>
+            <p class="ui-note">Agrupamento do OpenRastro pelos órgãos e fundos; não mede a função orçamentária da despesa.</p>
+        </details>
+        {% endif %}
+    </section>
+
+    <div class="ui-columns">
+        <section id="divisao" aria-labelledby="payment-breakdown">
+            {% include 'components/ui/section-heading.html' with heading_id='payment-breakdown' title=breakdown.title aside=breakdown.aside only %}
+            {% if single_unit %}<p class="ui-note">Só este órgão tem registros no período: {{ single_unit }}.</p>{% endif %}
+            {% include 'pagamentos/_rows.html' with rows=breakdown.shown only %}
+            {% if breakdown.rest %}
+            <details class="ui-more">
+                <summary>Ver os demais ({{ breakdown.rest|length }})</summary>
+                {% include 'pagamentos/_rows.html' with rows=breakdown.rest only %}
+            </details>
+            {% endif %}
+            {% if area_groups %}
+            <details class="ui-more">
+                <summary>Quais órgãos entram em cada área?</summary>
+                {% for title, names in area_groups %}
+                <p><strong>{{ title }}</strong></p>
+                <ul>{% for name in names %}<li>{{ name }}</li>{% endfor %}</ul>
+                {% endfor %}
+                <p class="ui-note">As áreas são um agrupamento do OpenRastro pelos órgãos e fundos listados; não medem a função orçamentária da despesa.</p>
+            </details>
+            {% endif %}
+            <p class="ui-note">Cálculo do portal: cada linha é a soma dos pagamentos daquela parte.</p>
+            {% if slices %}
+            <h3>De cada R$ 100, para onde foi?</h3>
+            {% include 'components/ui/stack.html' with parts=slices.parts label=slices.label only %}
+            <p class="ui-note">Cálculo do portal pelo tipo de despesa de cada registro. Os pagamentos de cada tipo estão em “Detalhar”.</p>
+            {% endif %}
+        </section>
+
+        {% if month_rows %}
+        <section id="meses" aria-labelledby="payment-months">
+            {% include 'components/ui/section-heading.html' with heading_id='payment-months' title='Quanto foi pago em cada mês?' only %}
+            {% if insight.peak_month %}<p class="ui-note">Mês com maior valor: {{ insight.peak_month.name }}, com {{ insight.peak_month.total|brl_compact }}.{% if partial_month %} O último mês ainda está em andamento.{% endif %}</p>{% endif %}
+            {% include 'pagamentos/_rows.html' with rows=month_rows only %}
+        </section>
+        {% endif %}
+    </div>
+
+    <div class="ui-columns">
+        {% if recipients %}
+        <section id="recebedores" aria-labelledby="payment-recipients">
+            {% include 'components/ui/section-heading.html' with heading_id='payment-recipients' title='Quem mais recebeu fora da folha de pagamento?' only %}
+            {% include 'pagamentos/_rows.html' with rows=recipients only %}
+            <details class="ui-more">
+                <summary>Como calculamos esta lista</summary>
+                <p class="ui-note">Cálculo do OpenRastro: soma dos registros com CNPJ, fora do tipo “Folha de Pagamento”, reunidos pelo nome do credor informado. A lista pode incluir órgãos públicos e bancos. Receber mais não indica irregularidade.</p>
+            </details>
+        </section>
+        {% endif %}
+        {% include 'pagamentos/_top.html' with rows=insight.top only %}
+    </div>
+
+    <section id="detalhar" aria-labelledby="payment-detail">
+        {% include 'components/ui/section-heading.html' with heading_id='payment-detail' title='Detalhar' only %}
+        {% if unit_list %}
+        <details class="ui-more">
+            <summary>Por órgão ({{ unit_list|length }})</summary>
+            {% include 'pagamentos/_rows.html' with rows=unit_list only %}
+        </details>
+        {% endif %}
+        {% if nature_list %}
+        <details class="ui-more">
+            <summary>Por tipo de despesa ({{ nature_list|length }})</summary>
+            {% include 'pagamentos/_rows.html' with rows=nature_list only %}
+        </details>
+        {% endif %}
+        <a class="ui-button payment-all" id="registros" href="{{ records_url }}">{{ records_label }}{% icon 'arrow-right' %}</a>
+    </section>
+
+    {% if comparison %}
+    <section aria-label="Comparação entre anos">
+        <ul class="ui-rows">
+            <li>{% include 'components/ui/row.html' with href=comparison.url title='O estado pagou mais ou menos que antes?' subtitle=comparison.label value='Comparar' only %}</li>
+        </ul>
+    </section>
+    {% endif %}
+    {% else %}
+    {% include 'components/ui/empty-state.html' with title='Sem registros neste recorte' description=empty_message action_url=all_months_url action_label='Ver todos os meses' only %}
+    {% endif %}
+{% else %}
+    {% include 'components/ui/empty-state.html' with title='Dados ainda não importados' description=no_snapshot_message only %}
+{% endif %}
+{% endblock %}
+
+{% block how %}
+<details class="ui-how__item">
+    <summary>Cálculo do portal: de cada R$ 100</summary>
+    <p>É a soma da parte dividida pela soma do recorte que está na tela, vezes 100. A API não informa esse número. Quando alguma parte soma menos que zero, ele não é mostrado.</p>
+</details>
+<details class="ui-how__item">
+    <summary>O que a soma inclui</summary>
+    <p>A soma reúne todos os registros de pagamento, inclusive os feitos a outros órgãos e fundos do estado, a bancos e à previdência. Por isso ela não equivale ao dinheiro que deixou os cofres públicos. Os totais são a soma dos valores informados pela API para o período e os filtros escolhidos.</p>
+</details>
+<details class="ui-how__item">
+    <summary>Como conferir um registro</summary>
+    <p>Consulte pelo número do pagamento. Quando o registro traz o processo, abra-o no SEI para ver do que se trata. Em pagamentos de folha, o recebedor do registro pode ser o próprio órgão, um banco ou a previdência, e não cada servidor.</p>
+</details>
+{% endblock %}

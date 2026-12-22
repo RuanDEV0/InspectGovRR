@@ -2,24 +2,7 @@ from django.contrib import admin
 
 from portal.admin_utils import ImportedRecordAdmin
 
-from .models import CreditorSnapshot, Credor, Daily, SyncRun
-
-
-@admin.register(Daily)
-class LegacyDailyAdmin(ImportedRecordAdmin):
-    exclude = ('recipient_cpf',)
-    list_display = ('date_inicied', 'code_api', 'recipient_name', 'unit', 'value')
-    list_filter = ('date_inicied',)
-    search_fields = ('=code_api',)
-    list_select_related = ('unit',)
-    ordering = ('-date_inicied',)
-
-
-@admin.register(Credor)
-class CredorAdmin(ImportedRecordAdmin):
-    list_display = ('name', 'cnpj', 'total_liquidado', 'total_pago', 'quantidade_pagamentos')
-    search_fields = ('=cnpj',)
-    ordering = ('name',)
+from .models import CreditorSnapshot, JobRun, SyncRun
 
 
 @admin.register(CreditorSnapshot)
@@ -36,3 +19,9 @@ class SyncRunAdmin(ImportedRecordAdmin):
     list_display = ('started_at', 'status', 'fiscal_year', 'nature_code', 'finished_at')
     list_filter = ('status', 'fiscal_year')
     ordering = ('-started_at',)
+
+
+@admin.register(JobRun)
+class JobRunAdmin(ImportedRecordAdmin):
+    list_display = ('job', 'status', 'started_at', 'finished_at', 'error_type')
+    list_filter = ('job', 'status')

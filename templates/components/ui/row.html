@@ -1,0 +1,5 @@
+{% if href %}<a class="ui-row ui-row--link{% if position %} ui-row--ranked{% elif key %} ui-row--keyed{% endif %}" href="{{ href }}">{% else %}<div class="ui-row{% if position %} ui-row--ranked{% elif key %} ui-row--keyed{% endif %}">{% endif %}
+{% if position %}{% include 'components/ui/rank.html' with position=position only %}{% endif %}{% if key %}<i class="ui-row__key" aria-hidden="true"></i>{% endif %}<span class="ui-row__main">{% if short_title %}<span class="ui-row__title ui-row__title--long">{{ title }}</span><span class="ui-row__title ui-row__title--short">{{ short_title }}</span>{% else %}<span class="ui-row__title">{{ title }}</span>{% endif %}{% if subtitle %}<span class="ui-row__subtitle">{{ subtitle }}</span>{% endif %}</span>
+<span class="ui-row__figure"><strong>{{ value }}</strong>{% if note %}<span>{{ note }}</span>{% endif %}</span>
+{% if width is not None and width != '' %}{% include 'components/ui/bar.html' with width=width tone=tone only %}{% endif %}
+{% if href %}</a>{% else %}</div>{% endif %}

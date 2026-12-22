@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-O InspectGovRR transforma dados disponibilizados pela API de consultas do Portal da Transparência do Governo de Roraima (abreviada como “API Transparência RR” na interface) em páginas que uma pessoa sem formação em orçamento público consiga consultar. O portal é independente. Os registros têm origem governamental; seleção, agrupamento, cálculos, visualização e explicações são responsabilidade deste projeto.
+O OpenRastro transforma dados disponibilizados pela API de consultas do Portal da Transparência do Governo de Roraima (abreviada como “API Transparência RR” na interface) em páginas que uma pessoa sem formação em orçamento público consiga consultar. O portal é independente. Os registros têm origem governamental; seleção, agrupamento, cálculos, visualização e explicações são responsabilidade deste projeto.
 
 O valor do sistema é responder perguntas concretas, como “quanto entrou?”, “quem recebe?” e “com quem o governo contratou?”, mostrando o período e a fonte de cada resposta. A consulta não deve exigir que a pessoa conheça os nomes dos endpoints ou termos como “unidade orçamentária”.
 

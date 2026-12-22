@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from integrations.fiplan_api.client import FiplanClient
-from integrations.management.commands.run_sync_scheduler import read_payroll_sync_enabled
+from integrations.jobs import JOBS, reload_env
 from portal.formatting import brl
 
 from .mappers import normalize_details, normalize_ranking, present_row
@@ -100,6 +100,15 @@ class PayrollMapperTests(SimpleTestCase):
             with self.subTest(cpf=cpf, name=name), self.assertRaises(ValueError):
                 normalize_details([record], cpf, 2026, 8, name)
 
+    def test_cpf_in_name_is_masked_and_the_person_still_matches(self):
+        name = 'Pessoa 12345678909'
+        ranked, = normalize_ranking([{**ranking_row(), 'nome': name}], 2026, 8)
+        self.assertEqual(ranked['name'], 'Pessoa ***.456.789-**')
+        self.assertEqual(ranked['id'], normalize_ranking([ranking_row()], 2026, 8)[0]['id'])
+        record = {**detail_row(), 'cpf': '##456.789##', 'nome': name}
+        details = normalize_details([record], '12345678901', 2026, 8, ranked['name'])
+        self.assertEqual(details['membership_count'], 2)
+
     def test_period_search_crosses_year_boundary(self):
         periods = list(recent_periods(date(2026, 1, 4)))
         self.assertEqual(periods[:2], [(2026, 1), (2025, 12)])
@@ -176,11 +185,13 @@ class PayrollDashboardTests(TestCase):
         with patch('integrations.fiplan_api.client.FiplanClient._get', side_effect=AssertionError('API chamada')):
             response = self.client.get('/remuneracoes/')
             self.assertContains(response, 'Agosto de 2026')
-            self.assertContains(response, 'R$ 16.210,00')
+            self.assertContains(response, 'R$ 16,21 mil')
             self.assertContains(response, '10,0 salários mínimos')
             self.assertContains(response, detail_url)
             self.assertNotContains(response, '00000000001')
             response = self.client.get(detail_url)
+            self.assertEqual(response['X-Robots-Tag'], 'noindex')
+            self.assertContains(response, 'R$ 16.210,00')
             self.assertContains(response, 'Vencimento mensal')
             self.assertContains(response, 'Não informado')
             self.assertNotContains(response, '00000000001')
@@ -203,6 +214,58 @@ class PayrollDashboardTests(TestCase):
         response = self.client.get('/remuneracoes/', {'mes': 'invalid'})
         self.assertContains(response, 'Selecione um ano e um mês válidos')
         self.assertContains(response, 'ENTRADA-001')
+
+    def test_arrows_go_to_the_nearest_month_and_name_the_missing_one(self):
+        self.sync()
+        rows = PayrollSnapshot.objects.get().rows
+        PayrollSnapshot.objects.create(year=2026, month=10, rows=rows)
+        pager = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 8}).context['pager']
+        self.assertEqual((pager['next_url'], pager['previous_url']), ('/remuneracoes/?ano=2026&mes=10', ''))
+        self.assertEqual(pager['missing'], 'Setembro de 2026 não está disponível.')
+        response = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 9})
+        self.assertContains(response, 'Ainda não há dados importados para este período.')
+        self.assertEqual(response.context['period'], 'Setembro de 2026')
+        self.assertIn('mes=8', response.context['pager']['previous_url'])
+
+    def test_arrows_keep_the_filters_and_the_agency_stays_selected(self):
+        self.sync()
+        PayrollSnapshot.objects.create(year=2026, month=10, rows=[])
+        response = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 8, 'orgao': 'Órgão 1', 'multiplas': '1'})
+        self.assertIn('orgao=', response.context['pager']['next_url'])
+        self.assertIn('multiplas=1', response.context['pager']['next_url'])
+        response = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 10, 'orgao': 'Órgão 1'})
+        self.assertContains(response, '<option value="Órgão 1" selected>Órgão 1</option>', html=True)
+
+    def test_unusable_agency_is_refused_and_not_echoed(self):
+        self.sync()
+        for value in ('\x00', 'a' * 201, '123.456.789-09'):
+            with self.subTest(value=value[:20]):
+                response = self.client.get('/remuneracoes/', {'orgao': value})
+                self.assertContains(response, 'ENTRADA-001')
+                self.assertEqual(response.context['chips'], [])
+                self.assertNotContains(response, '123.456.789-09')
+                self.assertNotContains(response, 'Último período disponível')
+
+    def test_year_without_reference_says_so(self):
+        snapshot = self.sync()
+        PayrollSnapshot.objects.create(year=2027, month=1, rows=snapshot.rows)
+        for url in ('/remuneracoes/', reverse('remuneracoes:detail', args=[2027, 1, snapshot.rows[0]['id']])):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertNotContains(response, 'é uma conta, não um julgamento')
+                self.assertContains(response, 'salário mínimo de referência cadastrado')
+
+    def test_role_that_is_only_a_cpf_is_not_shown(self):
+        snapshot = self.sync()
+        rows = snapshot.rows
+        for statement in rows[0]['statements']:
+            statement['role'] = '***.456.789-**'
+        for membership in rows[0]['memberships']:
+            membership['role'] = '***.456.789-**'
+        PayrollSnapshot.objects.filter(pk=snapshot.pk).update(rows=rows)
+        response = self.client.get(reverse('remuneracoes:detail', args=[2026, 8, rows[0]['id']]))
+        self.assertContains(response, 'Cargo não informado')
+        self.assertNotContains(response, '***.456.789-**')
 
     def test_mismatch_between_ranking_and_details_is_identified(self):
         self.api.rows[0]['valorTotalBruto'] = '20000'
@@ -240,6 +303,8 @@ class PayrollIntegrationTests(SimpleTestCase):
         with TemporaryDirectory() as folder, override_settings(BASE_DIR=Path(folder)), patch.dict(os.environ, {}, clear=True):
             path = Path(folder) / '.env'
             path.write_text('FIPLAN_USERNAME=test\nFIPLAN_PASSWORD=test\nFIPLAN_AUTO_SYNC_ENABLED=False\n')
-            self.assertTrue(read_payroll_sync_enabled())
+            reload_env()
+            self.assertTrue(JOBS['remuneracoes'].enabled())
             path.write_text('FIPLAN_PAYROLL_AUTO_SYNC_ENABLED=False\n')
-            self.assertFalse(read_payroll_sync_enabled())
+            reload_env()
+            self.assertFalse(JOBS['remuneracoes'].enabled())

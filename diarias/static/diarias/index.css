@@ -1,80 +1,10 @@
-/* Paleta validada para daltonismo (categorias) e rampa de um só tom para o mapa. */
+/* Rampa de um só tom para o mapa. */
 :root{
-    --daily-rr: #12734f;
-    --daily-br: #2f86c1;
-    --daily-ex: #c9821a;
-    --daily-na: #c3d0c9;
     --daily-map-1: #d3e8dc;
     --daily-map-2: #9fcdb5;
     --daily-map-3: #4f9d7b;
     --daily-map-4: #0c5a3d;
     --daily-notch: 9px;
-}
-
-.daily-notice{
-    margin-top: var(--space-5);
-}
-
-.daily-facts{
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-    gap: var(--space-5);
-    margin: 0;
-    padding-block: 0 var(--space-5);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.daily-facts div{
-    min-width: 0;
-}
-
-.daily-facts dt{
-    color: var(--color-muted);
-    font-size: .875rem;
-}
-
-.daily-facts dd{
-    margin: 2px 0 0;
-    font-size: clamp(1.375rem, 2.6vw, 1.875rem);
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: var(--tracking-tight);
-    overflow-wrap: anywhere;
-}
-
-/* Blocos da página: o respiro entre assuntos é maior que o de dentro de cada um. */
-.daily-block{
-    padding-block: clamp(40px, 6vw, 72px);
-    scroll-margin-top: calc(var(--header-height) + var(--space-3));
-}
-
-.daily-block + .daily-block{
-    border-top: 1px solid var(--color-border);
-}
-
-.daily-block .ui-section-heading{
-    margin-bottom: var(--space-5);
-}
-
-.daily-block .ui-section-heading h2{
-    margin-top: 0;
-    text-wrap: balance;
-}
-
-.daily-block > .ui-note{
-    max-width: 80ch;
-    margin: var(--space-5) 0 0;
-    font-size: .8125rem;
-}
-
-.daily-block h3{
-    margin: 0 0 var(--space-2);
-    font-size: 1rem;
-    font-weight: 600;
-}
-
-.daily-subtitle{
-    margin-top: var(--space-6) !important;
 }
 
 /* Escolha do lugar */
@@ -87,10 +17,48 @@
     margin-bottom: var(--space-5);
 }
 
+.daily-regions{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.daily-regions a, .daily-regions__unknown{
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    color: var(--color-ink);
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.daily-regions a[aria-current]{
+    border-color: var(--color-brand);
+    background: var(--color-brand-soft);
+    color: var(--color-brand-strong);
+}
+
+.daily-regions__unknown{
+    border-style: dashed;
+    color: var(--color-muted);
+    font-weight: 400;
+}
+
+.daily-lump{
+    margin-top: var(--space-3);
+}
+
+/* Abas: links, para funcionar sem JavaScript e poder ser compartilhadas. */
 .daily-tabs{
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-1);
-    max-width: 100%;
+    margin-bottom: var(--space-4);
     padding: var(--space-1);
     border-radius: var(--radius-md);
     background: var(--color-mist-soft);
@@ -102,19 +70,52 @@
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding-inline: 14px;
+    padding-inline: var(--space-3);
     border-radius: 9px;
     color: var(--color-muted);
     font-size: .9375rem;
     font-weight: 600;
+    text-align: center;
     text-decoration: none;
-    white-space: nowrap;
 }
 
 .daily-tabs a[aria-current]{
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
     color: var(--color-ink);
+}
+
+.daily-view{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.daily-view__main{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.daily-view__main h3, .daily-split__title{
+    margin: var(--space-3) 0 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* No desktop, a divisão dentro e fora do estado acompanha a aba aberta. */
+.daily-view__side{
+    display: none;
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.daily-view__side .daily-split__title{
+    margin-top: 0;
 }
 
 .daily-search{
@@ -312,19 +313,8 @@
     font-variant-numeric: tabular-nums;
 }
 
-.daily-places__track{
+.daily-places__bar{
     grid-column: 1 / -1;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--color-mist-soft);
-    overflow: hidden;
-}
-
-.daily-places__track span{
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--color-brand);
 }
 
 .daily-places__empty{
@@ -385,7 +375,8 @@
     font-weight: 600;
 }
 
-.daily-panel .ui-button{
+.daily-panel__action{
+    display: grid;
     justify-self: start;
 }
 
@@ -408,35 +399,6 @@
 .daily-mini li > span:last-child{
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
-}
-
-.daily-mini--lines{
-    gap: 0;
-    margin-bottom: var(--space-2);
-    font-size: .9375rem;
-}
-
-.daily-mini--lines li{
-    min-height: 44px;
-    padding-block: 10px;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.daily-mini--lines a{
-    display: block;
-    min-width: 0;
-    min-height: 44px;
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--color-border-strong);
-    text-underline-offset: 3px;
-    overflow-wrap: anywhere;
-}
-
-.daily-mini--lines small{
-    display: block;
-    color: var(--color-muted);
-    font-size: .8125rem;
 }
 
 /* Bilhete: a linha picotada separa o que aconteceu do quanto custou. */
@@ -726,130 +688,11 @@
     font-size: .8125rem;
 }
 
-/* Barras segmentadas */
-.daily-split{
-    display: grid;
-    gap: var(--space-4);
-    max-width: 860px;
-}
-
-.daily-segments{
-    display: flex;
-    gap: 2px;
-    height: 28px;
-}
-
-.daily-segments__part{
-    flex: 0 0 0;
-    min-width: 2px;
-    border-radius: 4px;
-    color: #fff;
-    font-size: .8125rem;
-    font-weight: 600;
-    line-height: 28px;
-    padding-left: var(--space-2);
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-.daily-tone-rr{ background: var(--daily-rr); }
-.daily-tone-br{ background: var(--daily-br); }
-.daily-tone-ex{ background: var(--daily-ex); }
-.daily-tone-na{ background: var(--daily-na); }
-
-.daily-keys{
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-5);
-    margin: 0;
-    padding: 0;
-    color: var(--color-ink-soft);
-    font-size: .875rem;
-    list-style: none;
-}
-
-.daily-keys i{
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-right: 6px;
-    border-radius: 3px;
-    vertical-align: -1px;
-}
-
-/* Linhas com barra: temas e órgãos */
-.daily-rows{
-    display: grid;
-    gap: var(--space-2);
-    max-width: 860px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.daily-row{
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px var(--space-4);
-    padding: var(--space-2) 0;
-    color: inherit;
-    text-decoration: none;
-}
-
-a.daily-row:hover .daily-row__name{
-    text-decoration: underline;
-}
-
-.daily-row__name{
-    min-width: 0;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-}
-
-.daily-row__name small, .daily-row__value small{
-    display: block;
-    color: var(--color-muted);
-    font-size: .8125rem;
-    font-weight: 400;
-}
-
-.daily-row__value{
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-}
-
-.daily-row__track{
-    grid-column: 1 / -1;
-    height: 8px;
-}
-
-.daily-row__track span{
-    display: block;
-    height: 100%;
-    border-radius: 0 4px 4px 0;
-    background: var(--daily-rr);
-}
-
-.daily-row--muted .daily-row__track span{
-    background: var(--color-subtle);
-}
-
-.daily-row--flag .daily-row__track span{
-    background: var(--daily-ex);
-}
-
-.daily-lump{
-    max-width: 860px;
-    margin-top: var(--space-5);
-}
-
 /* Valor de uma diária */
 .daily-values{
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3);
-    max-width: 860px;
     margin: 0;
 }
 
@@ -879,24 +722,10 @@ a.daily-row:hover .daily-row__name{
     letter-spacing: normal;
 }
 
-.daily-people{
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-6);
-}
-
-.daily-people > div{
-    min-width: 0;
-}
-
 .daily-checks{
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4) var(--space-6);
-    margin: 0;
+    gap: var(--space-3);
     padding: 0;
-    color: var(--color-muted);
-    font-size: .9375rem;
     list-style: none;
 }
 
@@ -906,86 +735,51 @@ a.daily-row:hover .daily-row__name{
     font-weight: 600;
 }
 
-/* Listas de viagens: o filtro fica recolhido para o primeiro bilhete aparecer sem rolagem. */
-.daily-filters summary{
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--color-brand);
-    font-size: .9375rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.daily-filters .ui-filters{
-    margin-top: var(--space-2);
-}
-
-.daily-reset{
-    display: inline-flex;
-    align-items: center;
-    align-self: center;
-    min-height: 44px;
-    font-size: .875rem;
-}
-
 .daily-count{
-    margin: 0;
+    margin: var(--space-4) 0 0;
     font-size: clamp(1.25rem, 2.4vw, 1.625rem);
     font-weight: 600;
     letter-spacing: var(--tracking-tight);
 }
 
-.daily-count + .ui-note{
+.daily-count-note{
     margin: var(--space-2) 0 var(--space-4);
 }
 
-.daily-pager{
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    margin-top: var(--space-5);
-    color: var(--color-muted);
-    font-size: .875rem;
-}
-
-@media (min-width: 901px){
+@media (width > 1020px){
     .daily-panel{
         position: sticky;
         top: calc(var(--header-height) + var(--space-3));
     }
+    .daily-view{
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .daily-view--single{
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .daily-view__side{
+        display: block;
+    }
 }
 
-@media (max-width: 900px){
+@media (max-width: 1020px){
     .daily-stage{
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "map" "panel" "list";
     }
-    .daily-people, .daily-checks{
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-5);
-    }
 }
 
-@media (max-width: 640px){
-    /* Quatro números em duas colunas, sem o bloco ocupar a primeira dobra. */
-    .daily-facts{
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--space-3) var(--space-4);
-        padding-block: 0 var(--space-4);
-    }
+@media (max-width: 760px){
     .daily-tools{
         align-items: stretch;
         gap: var(--space-3);
     }
-    .daily-tabs, .daily-search{
+    .daily-search{
         flex-basis: 100%;
         max-width: none;
     }
     .daily-tabs a{
-        padding-inline: var(--space-2);
+        flex-basis: 40%;
         font-size: .875rem;
     }
     .daily-map__label{
@@ -1001,7 +795,7 @@ a.daily-row:hover .daily-row__name{
         padding-inline: var(--space-2);
         font-size: .875rem;
     }
-    .daily-places--compact .daily-places__track{
+    .daily-places--compact .daily-places__bar{
         display: none;
     }
     .daily-panel{
@@ -1021,7 +815,7 @@ a.daily-row:hover .daily-row__name{
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-4);
     }
-    .daily-panel .ui-button{
+    .daily-panel__action{
         justify-self: stretch;
     }
     .daily-example__head, .daily-example__body, .daily-example__proof{
@@ -1073,13 +867,10 @@ a.daily-row:hover .daily-row__name{
     .daily-values .daily-values__note{
         grid-column: 1 / -1;
     }
-    .daily-rows{
-        gap: var(--space-1);
-    }
 }
 
 @media (forced-colors: active){
-    .daily-map__area, .daily-segments__part, .daily-row__track span{
+    .daily-map__area{
         forced-color-adjust: none;
     }
 }

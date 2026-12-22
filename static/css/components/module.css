@@ -1,0 +1,427 @@
+/* Esqueleto das páginas de tema (templates/module.html): conteúdo, faixa de leitura, índice, "Como ler" e termos. */
+.module{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--aside-width);
+    grid-template-rows: auto auto 1fr;
+    gap: var(--space-5) var(--space-7);
+    align-items: start;
+    padding-block: var(--space-6) var(--space-8);
+}
+
+.module__main{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    gap: var(--space-7);
+    min-width: 0;
+}
+
+.module__how{
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.module__terms{
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.module__nav{
+    grid-column: 2;
+    grid-row: 3;
+    align-self: stretch;
+}
+
+/* Índice da página */
+.ui-page-nav{
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-4));
+}
+
+.ui-page-nav p{
+    margin: 0 0 var(--space-2);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.ui-page-nav ul{
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ui-page-nav a{
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    border-left: 2px solid var(--color-border);
+    color: var(--color-muted);
+    font-size: .875rem;
+    text-decoration: none;
+}
+
+.ui-page-nav a:hover{
+    border-left-color: var(--color-brand);
+    color: var(--color-brand);
+}
+
+/* Faixa de leitura: uma frase que muda como a página é lida */
+.ui-read{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-mist-soft);
+    color: var(--color-ink-soft);
+    font-size: .9375rem;
+}
+
+.ui-read .ui-icon{
+    color: var(--color-brand);
+}
+
+.ui-read p{
+    flex: 1 1 200px;
+    margin: 0;
+}
+
+.ui-read a{
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+    font-weight: 600;
+}
+
+/* Barra de recorte */
+.ui-scope__chips{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+}
+
+.ui-scope__chips a, .ui-scope__chips span{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-full);
+    background: var(--color-brand-soft);
+    color: var(--color-brand-strong);
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.ui-scope__chips a.ui-scope__clear{
+    background: none;
+    color: var(--color-brand);
+    text-decoration: underline;
+}
+
+.ui-scope__panel > summary{
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding-inline: var(--space-4);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    font-size: .9375rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+
+.ui-scope__panel > summary::-webkit-details-marker{
+    display: none;
+}
+
+.ui-scope__panel[open] > summary{
+    margin-bottom: var(--space-3);
+}
+
+/* No desktop o formulário fica aberto. Sem suporte a ::details-content, a pessoa clica em "Filtrar". */
+@supports selector(::details-content){
+    @media (width > 1020px){
+        .ui-scope__panel > summary{
+            display: none;
+        }
+        .ui-scope__panel::details-content{
+            content-visibility: visible;
+        }
+    }
+}
+
+/* Números-chave */
+.ui-figures{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+}
+
+.ui-figures > div{
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-mist-soft);
+}
+
+.ui-figures > div.ui-figures__main{
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.ui-figures dt{
+    color: var(--color-muted);
+    font-size: .8125rem;
+}
+
+.ui-figures dd{
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.ui-figures dd.ui-figures__note{
+    color: var(--color-muted);
+    font-size: .8125rem;
+    font-weight: 400;
+}
+
+/* Como ler esta página */
+.ui-how{
+    min-width: 0;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-mist-soft);
+}
+
+.ui-how h2{
+    margin: 0 0 var(--space-2);
+    font-size: 1rem;
+}
+
+.ui-how__item{
+    border-top: 1px solid var(--color-border);
+    font-size: .875rem;
+}
+
+.ui-how__item > summary{
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ui-how__item > summary ~ *{
+    margin: 0 0 var(--space-3);
+    color: var(--color-muted);
+    line-height: 1.6;
+}
+
+/* Termos desta página e palavra técnica no texto */
+.ui-terms h2{
+    margin: 0 0 var(--space-2);
+    font-size: .875rem;
+}
+
+.ui-terms ul{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ui-terms a{
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    color: var(--color-ink);
+    font-size: .8125rem;
+    text-decoration: none;
+}
+
+.ui-terms a:hover{
+    background: var(--color-mist-soft);
+}
+
+.ui-term{
+    color: inherit;
+    text-decoration: underline dotted var(--color-brand);
+    text-underline-offset: 3px;
+}
+
+.ui-glossary li:target{
+    background: var(--color-brand-soft);
+}
+
+/* Barra fixa sob o header: a trilha do recorte, que ocupa o lugar do índice no celular. */
+.module-bar{
+    position: sticky;
+    z-index: 40;
+    top: var(--header-height);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-canvas);
+    padding-block: var(--space-2);
+}
+
+.module-bar .ui-trail ol{
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px;
+    margin: -4px;
+    scrollbar-width: none;
+}
+
+.module-bar .ui-trail li{
+    flex: none;
+    white-space: nowrap;
+}
+
+.module-bar ~ .module .ui-page-nav{
+    top: calc(var(--header-height) + var(--subnav-height) + var(--space-4));
+}
+
+/* Duas seções lado a lado no desktop. */
+.ui-columns{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7) var(--space-5);
+    align-items: start;
+}
+
+.ui-columns > *{
+    min-width: 0;
+}
+
+/* Conteúdo que a pessoa abre quando quer: "Como calculamos", "Ver os demais". */
+.ui-more > summary{
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-brand);
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ui-more > :not(summary){
+    color: var(--color-ink-soft);
+}
+
+/* Aviso que muda o que os números significam; nunca fica recolhido. */
+.ui-alert{
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+}
+
+.ui-alert--neutral{
+    background: var(--color-mist-soft);
+    box-shadow: inset 0 0 0 1px var(--color-border-strong);
+    color: var(--color-ink);
+}
+
+.ui-alert a{
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    font-weight: 600;
+}
+
+@media (max-width: 760px){
+    .ui-columns{
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 1020px){
+    .module{
+        display: block;
+        padding-top: 0;
+    }
+    .module__nav{
+        position: sticky;
+        z-index: 40;
+        top: var(--header-height);
+        margin-inline: calc(var(--page-gutter) * -1);
+        padding: var(--space-2) var(--page-gutter);
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-canvas);
+    }
+    .module__main{
+        padding-top: var(--space-5);
+    }
+    .module__how, .module__terms{
+        margin-top: var(--space-7);
+    }
+    /* Vale para âncoras e para o foco: nada fica atrás do header nem da barra fixa. */
+    html:has(.module__nav, .module-bar){
+        scroll-padding-top: calc(var(--header-height) + var(--subnav-height) + var(--space-4));
+    }
+    .module [id]{
+        scroll-margin-top: 0;
+    }
+    html:not(.js) .module__nav, html:not(.js) .module-bar{
+        top: 0;
+    }
+    .module-bar ~ .module .module__nav{
+        display: none;
+    }
+    .ui-page-nav{
+        position: static;
+    }
+    .ui-page-nav p{
+        display: none;
+    }
+    .ui-page-nav ul{
+        display: flex;
+        gap: var(--space-2);
+        overflow-x: auto;
+        /* Folga para o anel de foco não ser cortado pela rolagem. */
+        padding: 4px;
+        margin: -4px;
+        scrollbar-width: none;
+    }
+    .ui-page-nav a{
+        padding-inline: var(--space-4);
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-full);
+        color: var(--color-ink);
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 480px){
+    /* O número principal ocupa a linha; os demais vêm de dois em dois quando cabem. */
+    .ui-figures > div.ui-figures__main{
+        grid-column: 1 / -1;
+    }
+}
+
+@media (forced-colors: active){
+    .ui-scope__chips a, .ui-scope__chips span, .ui-figures > div, .ui-alert{
+        border: 1px solid CanvasText;
+    }
+}

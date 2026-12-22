@@ -1,0 +1,85 @@
+.payment-records{
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.payment-record{
+    padding: var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.payment-record h3, .payment-record p{
+    margin: 0;
+}
+
+.payment-record__heading{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+}
+
+.payment-record__meta{
+    color: var(--color-muted);
+    font-size: .875rem;
+}
+
+.payment-record__value{
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.payment-record dl{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    margin-block: var(--space-3) 0;
+}
+
+.payment-record dt{
+    color: var(--color-muted);
+    font-size: .875rem;
+}
+
+.payment-record dd{
+    margin: 0;
+}
+
+.payment-record__source, .payment-sort a{
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.payment-record__refs summary{
+    min-height: 44px;
+    padding-block: var(--space-3);
+    cursor: pointer;
+}
+
+.payment-record__refs dl{
+    margin-top: 0;
+}
+
+.payment-sort{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+}
+
+.payment-sort [aria-current]{
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.payment-all{
+    margin-top: var(--space-4);
+}
+
+.payment-list{
+    padding-inline-start: var(--space-5);
+}

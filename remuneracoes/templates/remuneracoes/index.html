@@ -1,20 +1,23 @@
-{% extends 'default.html' %}
+{% extends 'module.html' %}
 {% load static portal %}
 {% block title %}Salários do serviço público · Transparência Cidadã{% endblock %}
 {% block css %}<link rel="stylesheet" href="{% static 'remuneracoes/index.css' %}">{% endblock %}
-{% block content %}
-{% include 'components/ui/page-hero.html' with module=current_module description='Veja os maiores salários pagos pelo estado no mês, compare com o salário mínimo e entenda como cada valor é formado.' period=period_label updated_at=updated_at status=status only %}
-{% url 'remuneracoes:index' as payroll_url %}
-<div class="ui-container">
-    <section class="ui-section ui-section--tight" aria-label="Escolha o período">
-        <form class="ui-filters" method="get">
+
+{% block body %}
+{% if filter_error %}{% include 'components/ui/alert.html' with text=filter_error id='payroll-filter-error' role='alert' only %}{% endif %}
+    <section id="lista" aria-labelledby="ranking-title">
+        {% if pager %}
+        {% include 'components/ui/pager.html' with label=pager.label previous_url=pager.previous_url previous_label=pager.previous_label next_url=pager.next_url next_label=pager.next_label only %}
+        {% if pager.missing %}<p class="ui-note">{{ pager.missing }}</p>{% endif %}
+        {% endif %}
+        {% scope chips=chips clear_url=clear_url expanded=filter_error submit='Aplicar filtros' %}
             <div class="ui-field">
                 <label for="payroll-year">Ano</label>
-                <select name="ano" id="payroll-year"{% if error %} aria-invalid="true" aria-describedby="payroll-filter-error"{% endif %}>{% for option in years %}<option value="{{ option }}"{% if option == year %} selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+                <select name="ano" id="payroll-year"{% if filter_error %} aria-invalid="true" aria-describedby="payroll-filter-error"{% endif %}>{% for option in years %}<option value="{{ option }}"{% if option == year %} selected{% endif %}>{{ option }}</option>{% endfor %}</select>
             </div>
             <div class="ui-field">
                 <label for="payroll-month">Mês</label>
-                <select name="mes" id="payroll-month"{% if error %} aria-invalid="true" aria-describedby="payroll-filter-error"{% endif %}>{% for number, label in months %}<option value="{{ number }}"{% if number == month %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+                <select name="mes" id="payroll-month"{% if filter_error %} aria-invalid="true" aria-describedby="payroll-filter-error"{% endif %}>{% for number, name in months %}<option value="{{ number }}"{% if number == month %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
             </div>
             <div class="ui-field ui-field--wide">
                 <label for="payroll-agency">Órgão</label>
@@ -23,59 +26,47 @@
                     {% for option in agencies %}<option value="{{ option }}"{% if option == agency %} selected{% endif %}>{{ option }}</option>{% endfor %}
                 </select>
             </div>
-            <button class="ui-button" type="submit">Aplicar filtros</button>
             <label class="ui-checkbox"><input type="checkbox" name="multiplas" value="1"{% if multiple %} checked{% endif %}> Só quem tem mais de um vínculo (matrícula)</label>
-            <a class="payroll-reset" href="{{ payroll_url }}">Ver o mês mais recente</a>
-        </form>
-        {% if error %}<p class="ui-notice" role="alert" id="payroll-filter-error">{{ error }} <span>Referência: {{ error_code }}</span></p>{% endif %}
+        {% endscope %}
+
+        {% if snapshot %}
+        {% include 'components/ui/section-heading.html' with heading_id='ranking-title' title='Os maiores salários do mês' description='Até 50 pessoas.' aside=result_count_label only %}
+        <p class="ui-note">{% term 'bruto' 'Salário bruto' %} do mês, antes dos descontos{% if wage %} · 1 salário mínimo em {{ year }} = {{ wage.formatted }}{% else %} · sem salário mínimo de referência cadastrado para {{ year }}{% endif %}</p>
+        {% if rows %}
+        <ul class="ui-rows">{% for row in rows %}
+            <li>{% include 'components/ui/row.html' with href=row.url position=row.position title=row.title subtitle=row.subtitle value=row.value only %}</li>{% endfor %}
+        </ul>
+        {% include 'components/ui/pager.html' with label=pager.label previous_url=pager.previous_url previous_label=pager.previous_label next_url=pager.next_url next_label=pager.next_label only %}
+        {% else %}
+        {% include 'components/ui/empty-state.html' with heading_level='3' title='Ninguém encontrado com esses filtros' description='Troque o órgão ou desmarque a opção de vínculos para ver a lista completa.' action_url=reset_url action_label='Limpar filtros deste mês' only %}
+        {% endif %}
+        {% elif not filter_error %}
+        <h2 id="ranking-title" class="sr-only">Sem dados neste mês</h2>
+        {% url 'remuneracoes:index' as payroll_url %}
+        {% include 'components/ui/empty-state.html' with title='Dados ainda não disponíveis' description=empty_period_description action_url=payroll_url action_label='Ver o mês mais recente' only %}
+        {% else %}
+        <h2 id="ranking-title" class="sr-only">Escolha um período</h2>
+        {% endif %}
     </section>
+{% endblock %}
 
-    {% if snapshot %}
-        <section class="ui-section ui-section--tight" aria-labelledby="reading-title">
-            <div class="ui-panel ui-reading">
-                <div>
-                    <span class="ui-eyebrow">Para ter uma ideia</span>
-                    <h2 id="reading-title">Quanto esse valor representa?</h2>
-                    <p>Comparar com o salário mínimo ajuda a entender o tamanho de cada valor. A comparação usa o salário bruto do mês, antes dos descontos.</p>
-                </div>
-                <div class="ui-reading__aside ui-reference">
-                    {% if wage %}<span>1 salário mínimo em {{ year }}</span><strong>{{ wage.formatted }}</strong><a href="{{ wage.source }}" target="_blank" rel="noopener noreferrer">{{ wage.label }} {% icon 'external' %}<span class="sr-only"> (abre em nova aba)</span></a>
-                    {% else %}<strong>Referência não cadastrada</strong><span>A comparação aparecerá quando houver um salário mínimo validado para este ano.</span>{% endif %}
-                </div>
-            </div>
-        </section>
-
-        <section class="ui-section ui-section--tight" aria-labelledby="ranking-title">
-            {% include 'components/ui/section-heading.html' with heading_id='ranking-title' eyebrow='Até 50 pessoas' title='Os maiores salários do mês' description='Os filtros valem só para esta lista, não para toda a folha. A posição original de cada pessoa é mantida. Os valores podem incluir pagamentos eventuais, como férias.' aside=result_count_label only %}
-            <ol class="ui-rank-list">
-                {% for row in rows %}
-                <li value="{{ row.position }}">
-                    <a class="ui-card ui-card--link ui-rank-card" href="{% url 'remuneracoes:detail' year month row.id %}?{{ query_string }}">
-                        {% include 'components/ui/rank.html' with position=row.position only %}
-                        <div class="payroll-person">
-                            <h3>{{ row.name }}</h3>
-                            <p>{{ row.agency }}</p>
-                            {% if row.membership_count > 1 %}<span class="ui-badge ui-badge--warning">{{ row.membership_count }} vínculos de trabalho</span>{% endif %}
-                        </div>
-                        <div class="ui-rank-card__value">
-                            <span>Salário bruto (antes dos descontos)</span>
-                            {% include 'components/ui/amount.html' with value=row.amount only %}
-                            {% if row.equivalent %}<span class="ui-badge">≈ {{ row.equivalent }} salários mínimos</span>{% endif %}
-                            <span class="ui-rank-card__action">Ver como é formado {% icon 'arrow-right' %}</span>
-                        </div>
-                    </a>
-                </li>
-                {% empty %}
-                <li>{% include 'components/ui/empty-state.html' with heading_level='3' title='Ninguém encontrado com esses filtros' description='Troque o órgão ou desmarque a opção de vínculos para ver a lista completa.' action_url=reset_url action_label='Limpar filtros deste mês' only %}</li>
-                {% endfor %}
-            </ol>
-            <p class="ui-note">A equivalência é uma conta matemática, arredondada em uma casa decimal. Um salário alto ou mais de um vínculo, sozinhos, não comprovam irregularidade.</p>
-        </section>
-    {% elif not error %}
-        <section class="ui-section ui-section--tight">
-            {% include 'components/ui/empty-state.html' with title='Dados ainda não disponíveis' description=empty_period_description action_url=payroll_url action_label='Ver o mês mais recente' only %}
-        </section>
-    {% endif %}
-    {% include 'components/ui/glossary-section.html' with terms=glossary only %}
-</div>
+{% block how %}
+<details class="ui-how__item">
+    <summary>O que entra no salário bruto</summary>
+    <p>É o valor total do mês antes de impostos, previdência e outros descontos. Pode incluir pagamentos eventuais, como férias e 13º. O valor completo de cada pessoa está na ficha dela.</p>
+</details>
+<details class="ui-how__item">
+    <summary>Os filtros valem só para esta lista</summary>
+    <p>A lista tem até 50 pessoas, não toda a folha. Ao filtrar, a posição original de cada pessoa é mantida.</p>
+</details>
+{% if wage %}
+<details class="ui-how__item">
+    <summary>De onde vem o salário mínimo</summary>
+    <p>Referência de {{ year }}: {{ wage.formatted }}. <a href="{{ wage.source }}" target="_blank" rel="noopener noreferrer">{{ wage.label }}<span class="sr-only"> (abre em nova aba)</span></a>. A equivalência é uma conta matemática, arredondada em uma casa decimal.</p>
+</details>
+{% endif %}
+<details class="ui-how__item">
+    <summary>Salário alto ou mais de um vínculo</summary>
+    <p>Sozinhos, não comprovam irregularidade.</p>
+</details>
 {% endblock %}

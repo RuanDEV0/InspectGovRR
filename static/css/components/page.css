@@ -50,15 +50,6 @@
     padding-bottom: 8px;
 }
 
-.page-hero__lead{
-    max-width: 62ch;
-    margin: var(--space-4) 0 0;
-    color: var(--color-muted);
-    font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
-    line-height: 1.55;
-    letter-spacing: var(--tracking-tight);
-}
-
 .page-hero__footer{
     display: flex;
     flex-wrap: wrap;

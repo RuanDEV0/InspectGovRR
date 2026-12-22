@@ -1,20 +1,3 @@
-.payroll-reset{
-    display: inline-flex;
-    align-items: center;
-    align-self: center;
-    min-height: 44px;
-    margin-left: auto;
-    font-size: .875rem;
-}
-
-.payroll-person{
-    min-width: 0;
-}
-
-.ui-rank-card__value .ui-amount{
-    align-items: flex-end;
-}
-
 .payroll-statement + .payroll-statement{
     margin-top: var(--space-4);
 }
@@ -75,11 +58,12 @@
     display: none;
 }
 
-.payroll-events summary .ui-icon{
+.payroll-events__chevron{
+    display: inline-flex;
     transition: transform .25s var(--ease-out);
 }
 
-.payroll-events[open] summary .ui-icon{
+.payroll-events[open] .payroll-events__chevron{
     transform: rotate(180deg);
 }
 
@@ -132,38 +116,9 @@
     font-size: .875rem;
 }
 
-.payroll-help{
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-6);
-    align-items: end;
-}
-
-.payroll-help h2{
-    margin: var(--space-2) 0 0;
-    font-size: clamp(1.4rem, 2.6vw, 1.9rem);
-    line-height: 1.2;
-    letter-spacing: var(--tracking-tighter);
-}
-
-.payroll-help p{
-    max-width: 75ch;
-    color: var(--color-muted);
-    line-height: 1.65;
-}
-
 @media (max-width: 760px){
     .payroll-amounts{
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .payroll-reset{
-        margin-left: 0;
-    }
-    .payroll-help{
-        grid-template-columns: 1fr;
-    }
-    .ui-rank-card__value .ui-amount{
-        align-items: flex-start;
     }
 }
 
