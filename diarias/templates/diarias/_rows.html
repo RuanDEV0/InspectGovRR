@@ -1,0 +1,3 @@
+<ul class="ui-rows">{% for item in rows %}
+<li>{% include 'components/ui/row.html' with href=item.url position=item.position title=item.title subtitle=item.subtitle value=item.value note=item.note width=item.width tone=item.tone only %}</li>{% endfor %}
+</ul>

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Veja quanto o estado de Roraima arrecada, como gasta e quem recebe, com registros da API do Portal da Transparência explicados em linguagem simples.">
     <meta name="theme-color" content="#e3ebe7">
-    <title>Transparência Cidadã</title>
+    <title>{% block title %}Transparência Cidadã{% endblock %}</title>
     <script>document.documentElement.classList.add('js');</script>
     <link rel="icon" href="{% static 'favicon.ico' %}" sizes="48x48">
     <link rel="icon" href="{% static 'img/brand/favicon-32.png' %}" type="image/png" sizes="32x32">
@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="{% static 'css/global.css' %}">
     <link rel="stylesheet" href="{% static 'css/components/ui.css' %}">
     <link rel="stylesheet" href="{% static 'css/components/page.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components/module.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components/data.css' %}">
     <link rel="stylesheet" href="{% static 'css/components/header/header.css' %}">
     <link rel="stylesheet" href="{% static 'css/components/footer/footer.css' %}">
     <link rel="stylesheet" href="{% static 'css/components/source-dialog.css' %}">

@@ -1,5 +1,11 @@
 /* Primitivas compartilhadas. O CSS de cada módulo cuida apenas do seu layout e visual de dados. */
 
+.ui-container{
+    width: calc(100% - var(--page-gutter) * 2);
+    max-width: var(--content-width);
+    margin-inline: auto;
+}
+
 /* Ícones e selos */
 .ui-icon{
     display: inline-block;
@@ -26,10 +32,6 @@
 
 .ui-glyph--lg{
     --glyph-size: 40px;
-}
-
-.ui-glyph--xl{
-    --glyph-size: 52px;
 }
 
 /* Tons derivados da paleta (verde da marca e azul claro). */
@@ -153,7 +155,7 @@
     transition: transform .2s var(--ease-out);
 }
 
-.ui-link:hover .ui-icon, .ui-card--link:hover .ui-link .ui-icon{
+.ui-link:hover .ui-icon{
     transform: translateX(3px);
 }
 
@@ -183,19 +185,6 @@
     overflow-wrap: anywhere;
 }
 
-.ui-card--link{
-    display: block;
-    color: inherit;
-    text-decoration: none;
-    transition: transform .25s var(--ease-out), box-shadow .25s var(--ease-out), border-color .25s;
-}
-
-.ui-card--link:hover{
-    border-color: var(--color-border-strong);
-    box-shadow: var(--shadow-float);
-    transform: translateY(-2px);
-}
-
 .ui-panel{
     padding: clamp(24px, 4vw, 48px);
     border-radius: var(--radius-xl);
@@ -209,25 +198,6 @@
     font-size: .8125rem;
     font-weight: 600;
     letter-spacing: -.01em;
-}
-
-.ui-pill{
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    width: fit-content;
-    max-width: 100%;
-    padding: 6px 12px 6px 8px;
-    border-radius: var(--radius-full);
-    background: rgb(255 255 255 / 75%);
-    box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-sm);
-    color: var(--color-ink-soft);
-    font-size: .8125rem;
-    font-weight: 500;
-}
-
-.ui-pill .ui-icon{
-    color: var(--color-brand);
 }
 
 .ui-badge{
@@ -257,17 +227,7 @@
     color: var(--color-muted);
 }
 
-.ui-official{
-    color: var(--color-muted);
-    font-size: .8125rem;
-}
-
-.ui-official strong{
-    color: var(--color-ink-soft);
-    font-weight: 600;
-}
-
-/* Período, atualização e selo da fonte */
+/* Período e atualização */
 .ui-meta{
     display: flex;
     flex-wrap: wrap;
@@ -282,32 +242,9 @@
     font-weight: 600;
 }
 
-.ui-seal{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 4px 12px 4px 8px;
-    border: 0;
-    border-radius: var(--radius-full);
-    background: var(--color-brand-soft);
-    color: var(--color-brand-strong);
-    font-size: .8125rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.ui-seal:hover{
-    background: #d6eadf;
-}
-
 /* Seções */
 .ui-section{
     padding-block: clamp(48px, 7vw, 88px);
-}
-
-.ui-section--tight{
-    padding-block: var(--space-6);
 }
 
 .ui-section + .ui-section{
@@ -560,62 +497,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.ui-rank-list{
-    display: grid;
-    gap: var(--space-3);
-    list-style: none;
-    padding: 0;
-    margin: var(--space-5) 0;
-}
-
-.ui-rank-card{
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) minmax(200px, auto);
-    gap: var(--space-5);
-    align-items: center;
-}
-
-.ui-rank-card h3{
-    margin: 0 0 var(--space-1);
-    font-size: 1rem;
-    line-height: 1.4;
-}
-
-.ui-rank-card p{
-    margin: 0 0 var(--space-2);
-    color: var(--color-muted);
-    font-size: .875rem;
-}
-
-.ui-rank-card__value{
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
-    text-align: right;
-}
-
-.ui-rank-card__value > span:first-child{
-    color: var(--color-muted);
-    font-size: .75rem;
-}
-
-.ui-rank-card__value > strong{
-    font-size: clamp(1.2rem, 2vw, 1.5rem);
-    font-weight: 600;
-    letter-spacing: var(--tracking-tight);
-    font-variant-numeric: tabular-nums;
-}
-
-.ui-rank-card__action{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--color-brand);
-    font-size: .8125rem;
-    font-weight: 600;
-}
-
 /* Glossário em acordeão */
 .ui-glossary{
     margin: 0;
@@ -720,15 +601,6 @@
         grid-template-columns: 1fr;
         gap: var(--space-5);
     }
-    .ui-rank-card{
-        grid-template-columns: 40px minmax(0, 1fr);
-        gap: var(--space-4);
-    }
-    .ui-rank-card__value{
-        grid-column: 2;
-        align-items: flex-start;
-        text-align: left;
-    }
 }
 
 @media (max-width: 480px){
@@ -741,19 +613,10 @@
     .ui-filters > .ui-button, .ui-actions > .ui-button{
         width: 100%;
     }
-    .ui-rank-card__value{
-        grid-column: 1 / -1;
-        padding-top: var(--space-3);
-        border-top: 1px solid var(--color-border);
-    }
 }
 
 @media (forced-colors: active){
-    .ui-button, .ui-seal, .ui-pill{
+    .ui-button{
         border: 1px solid ButtonText;
     }
-}
-
-.glossary-section .ui-button{
-    margin-top: var(--space-5);
 }

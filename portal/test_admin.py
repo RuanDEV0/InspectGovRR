@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal
 
 from django.contrib import admin
@@ -9,7 +8,7 @@ from django.urls import reverse
 
 from contratos.models import Contract, ContractDetail, ContractSnapshot
 from diarias.models import DailySnapshot, DailyTrip
-from integrations.models import CreditorSnapshot, Credor, Daily, SyncRun
+from integrations.models import CreditorSnapshot, JobRun, SyncRun
 from receita_arrecadada.models import RevenueSnapshot
 from remuneracoes.models import PayrollSnapshot
 from unidades.models import Unit
@@ -18,7 +17,7 @@ from unidades.models import Unit
 IMPORTED_MODELS = (
     RevenueSnapshot, PayrollSnapshot, DailySnapshot, DailyTrip,
     ContractSnapshot, Contract, ContractDetail,
-    Daily, Credor, CreditorSnapshot, SyncRun,
+    CreditorSnapshot, SyncRun, JobRun,
 )
 
 
@@ -64,27 +63,17 @@ class ImportedDataAdminTests(TestCase):
         self.assertEqual(self.client.get(list_url).status_code, 200)
         self.assertEqual(self.client.get(add_url).status_code, 403)
 
-    def test_legacy_cpf_and_creditor_identifier_are_hidden(self):
+    def test_creditor_identifier_is_hidden(self):
         unit = Unit.objects.create(code='123', name='Órgão de teste')
-        daily = Daily.objects.create(
-            unit=unit, code_api='VIA-1', recipient_name='Pessoa de teste',
-            recipient_cpf='12345678901', date_inicied=date(2026, 1, 1),
-            date_return=date(2026, 1, 2), value=Decimal('10.00'),
-        )
         run = SyncRun.objects.create(fiscal_year=2026, nature_code='33903900')
         creditor = CreditorSnapshot.objects.create(
             run=run, unit=unit, identifier='98765432100', name='Credor de teste',
             fiscal_year=2026, nature_code='33903900', total_liquidado=Decimal('10.00'),
             total_pago=Decimal('10.00'), quantidade_pagamentos=1,
         )
-        for model, obj, sensitive_value in (
-            (Daily, daily, '12345678901'),
-            (CreditorSnapshot, creditor, '98765432100'),
-        ):
-            with self.subTest(model=model.__name__):
-                url = reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_change', args=(obj.pk,))
+        detail_url = reverse('admin:integrations_creditorsnapshot_change', args=(creditor.pk,))
+        for url in (detail_url, reverse('admin:integrations_creditorsnapshot_changelist')):
+            with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
-                self.assertNotContains(response, sensitive_value)
-                list_url = reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist')
-                self.assertNotContains(self.client.get(list_url), sensitive_value)
+                self.assertNotContains(response, creditor.identifier)

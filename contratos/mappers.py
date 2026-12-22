@@ -13,6 +13,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.utils.crypto import salted_hmac
 
+from portal.formatting import mask_cpf
+
 AGENCY_TOP = 5
 # Selo de concentração: fatia mínima num órgão que tenha concorrência, para não
 # destacar órgãos com apenas um ou dois fornecedores.
@@ -38,20 +40,25 @@ def money(value, *, optional=False):
     return amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
-def text(value):
+def plain(value):
+    """Texto como veio, para documento, data e link. O que for exibido passa por text()."""
     # Alguns nomes chegam com entidades HTML, como "COLET&#1040;".
     return ' '.join(html.unescape(str(value)).split()) if value is not None else ''
 
 
+def text(value):
+    return mask_cpf(plain(value))
+
+
 def date_part(value):
     try:
-        return date.fromisoformat(text(value)[:10])
+        return date.fromisoformat(plain(value)[:10])
     except ValueError:
         return None
 
 
 def document_digits(value):
-    digits = re.sub(r'\D', '', text(value))
+    digits = re.sub(r'\D', '', plain(value))
     # Documentos guardados como número perdem o zero à esquerda.
     if len(digits) in (10, 13):
         digits = '0' + digits
@@ -61,7 +68,7 @@ def document_digits(value):
 def display_document(digits):
     if len(digits) == 14:
         return f'{digits[:2]}.{digits[2:5]}.{digits[5:8]}/{digits[8:12]}-{digits[12:]}'
-    return f'***.***.***-{digits[-2:]}'
+    return mask_cpf(f'{digits[:3]}.{digits[3:6]}.{digits[6:9]}-{digits[9:]}')
 
 
 def percent(part, whole):
@@ -95,7 +102,7 @@ def normalize_contracts(payload):
         if not digits or not name or not agency_code or not agency_name:
             raise ValueError(f'Contrato {contract_id} sem contratado ou órgão identificado.')
         original_end = date_part(item.get('dataFimVigenciaContrato'))
-        sei_url = text(item.get('linkProcessoSei'))
+        sei_url = plain(item.get('linkProcessoSei'))
         contracts.append({
             'id': contract_id, 'document': digits, 'name': name,
             'agency_code': agency_code, 'agency_name': agency_name,

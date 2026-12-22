@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.utils.crypto import salted_hmac
 
-from portal.formatting import brl
+from portal.formatting import brl, mask_cpf
 
 TOP_LIMIT = 50
 MINIMUM_WAGES = {
@@ -30,12 +30,17 @@ def money(value, *, optional=False):
         raise ValueError('Valor monetário inválido na folha.') from exc
 
 
-def text(value):
+def plain(value):
+    """Texto como veio, para o identificador. O que for exibido passa por text()."""
     return str(value).strip() if value is not None else ''
 
 
+def text(value):
+    return mask_cpf(plain(value))
+
+
 def person_key(value):
-    raw = text(value)
+    raw = plain(value)
     if not re.fullmatch(r'[\d.\-]+', raw):
         raise ValueError('Identificação ausente ou incompleta na folha.')
     digits = re.sub(r'\D', '', raw)
@@ -77,7 +82,7 @@ def normalize_ranking(payload, year, month):
 
 
 def matches_person(item, cpf, expected_name):
-    raw = text(item.get('cpf'))
+    raw = plain(item.get('cpf'))
     mask = re.fullmatch(r'##(\d{3})\.(\d{3})##', raw)
     if mask:
         # Formato observado da Fiplan: seis dígitos centrais e nome completo.

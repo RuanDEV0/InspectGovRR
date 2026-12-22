@@ -1,0 +1,8 @@
+{% load portal %}
+{% if label or page.paginator.num_pages > 1 %}
+<nav class="ui-pager" aria-label="{% if label %}Período{% else %}Paginação{% endif %}">
+    {% if previous_url %}<a class="ui-button ui-button--ghost" href="{{ previous_url }}">{% icon 'arrow-left' %}Anterior{% if previous_label %}<span class="sr-only">: {{ previous_label }}</span>{% endif %}</a>{% else %}<span></span>{% endif %}
+    <span>{% if label %}<strong>{{ label }}</strong>{% else %}Página {{ page.number }} de {{ page.paginator.num_pages }}{% endif %}</span>
+    {% if next_url %}<a class="ui-button ui-button--ghost" href="{{ next_url }}">{% if label %}Próximo<span class="sr-only">: {{ next_label }}</span>{% else %}Próxima{% endif %}{% icon 'arrow-right' %}</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}

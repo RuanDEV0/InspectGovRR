@@ -1,0 +1,18 @@
+{% load portal %}
+<div class="ui-scope">
+    {% if chips or clear_url %}
+    <ul class="ui-scope__chips" aria-label="Recorte atual">
+        {% for chip in chips %}
+        <li>{% if chip.url %}<a href="{{ chip.url }}">{{ chip.label }}{% icon 'close' %}<span class="sr-only"> (remover)</span></a>{% else %}<span>{{ chip.label }}</span>{% endif %}</li>
+        {% endfor %}
+        {% if clear_url %}<li><a class="ui-scope__clear" href="{{ clear_url }}">Limpar recorte</a></li>{% endif %}
+    </ul>
+    {% endif %}
+    <details class="ui-scope__panel"{% if open %} open{% endif %}>
+        <summary>{% icon 'filter' %}Filtrar</summary>
+        <form class="ui-filters" method="get"{% if action %} action="{{ action }}"{% endif %}>
+            {{ body }}
+            <button class="ui-button" type="submit">{{ submit }}</button>
+        </form>
+    </details>
+</div>

@@ -9,7 +9,6 @@ from django.test import TestCase, override_settings
 
 from contratos.models import ContractSnapshot
 from contratos.services import local_today
-from integrations.models import SyncRun
 from receita_arrecadada.models import RevenueSnapshot
 from receita_arrecadada.services import current_period
 from remuneracoes.models import PayrollSnapshot
@@ -21,13 +20,8 @@ class InitialLoadTests(TestCase):
     def test_loads_missing_sections_once_and_skips_them_on_restart(self):
         year = current_period()[0]
 
-        def general(**kwargs):
+        def general():
             Unit.objects.create(code='101', name='Unidade de teste')
-            SyncRun.objects.create(
-                status=SyncRun.Status.SUCCESS,
-                fiscal_year=kwargs['fiscal_year'],
-                nature_code=kwargs['nature_code'],
-            )
 
         def revenue():
             RevenueSnapshot.objects.create(fiscal_year=year, month_start=1, month_end=1)
@@ -38,7 +32,7 @@ class InitialLoadTests(TestCase):
         def contracts():
             ContractSnapshot.objects.create(fiscal_year=local_today().year)
 
-        with (patch('integrations.management.commands.bootstrap_initial_data.run_sync', side_effect=general) as run,
+        with (patch('integrations.management.commands.bootstrap_initial_data.collect_units', side_effect=general) as run,
               patch('integrations.management.commands.bootstrap_initial_data.sync_revenue', side_effect=revenue) as rev,
               patch('integrations.management.commands.bootstrap_initial_data.sync_payroll', side_effect=payroll) as pay,
               patch('integrations.management.commands.bootstrap_initial_data.sync_contracts', side_effect=contracts) as con):
@@ -52,13 +46,8 @@ class InitialLoadTests(TestCase):
         year = current_period()[0]
         revenue_attempts = 0
 
-        def general(**kwargs):
+        def general():
             Unit.objects.create(code='101', name='Unidade de teste')
-            SyncRun.objects.create(
-                status=SyncRun.Status.SUCCESS,
-                fiscal_year=kwargs['fiscal_year'],
-                nature_code=kwargs['nature_code'],
-            )
 
         def revenue():
             nonlocal revenue_attempts
@@ -67,7 +56,7 @@ class InitialLoadTests(TestCase):
                 raise ValueError('URL sensível')
             RevenueSnapshot.objects.create(fiscal_year=year, month_start=1, month_end=1)
 
-        with (patch('integrations.management.commands.bootstrap_initial_data.run_sync', side_effect=general) as run,
+        with (patch('integrations.management.commands.bootstrap_initial_data.collect_units', side_effect=general) as run,
               patch('integrations.management.commands.bootstrap_initial_data.sync_revenue', side_effect=revenue) as rev,
               patch('integrations.management.commands.bootstrap_initial_data.sync_payroll', side_effect=lambda:
                     PayrollSnapshot.objects.create(year=year, month=1)) as pay,
@@ -89,7 +78,7 @@ class InitialLoadTests(TestCase):
 
     @override_settings(FIPLAN_PASSWORD='')
     def test_missing_credentials_never_starts_import(self):
-        with patch('integrations.management.commands.bootstrap_initial_data.run_sync') as run:
+        with patch('integrations.management.commands.bootstrap_initial_data.collect_units') as run:
             with self.assertRaises(CommandError):
                 call_command('bootstrap_initial_data', stdout=StringIO(), stderr=StringIO())
         run.assert_not_called()

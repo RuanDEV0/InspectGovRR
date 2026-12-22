@@ -1,0 +1,68 @@
+# Verificações de cada mudança. Não usa segredos e não coleta dados: a suíte simula a fonte.
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: openrastro
+          POSTGRES_USER: openrastro
+          POSTGRES_PASSWORD: somente-testes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U openrastro"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Valores descartáveis: o banco existe só durante esta execução.
+      DJANGO_SECRET_KEY: somente-testes-sem-valor-em-producao
+      DJANGO_DEBUG: 'False'
+      DB_NAME: openrastro
+      DB_USER: openrastro
+      DB_PASSWORD: somente-testes
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Instalar dependências
+        run: pip install --no-input -r requirements-dev.txt
+      - name: Dependências coerentes
+        run: pip check
+      - name: Regras do projeto
+        run: python -m tools.check_rules
+      - name: Ruff
+        run: ruff check .
+      - name: Configuração do Django
+        run: python manage.py check
+      - name: Migrações em dia
+        run: python manage.py makemigrations --check --dry-run
+      # Com DEBUG=False os estáticos saem do manifesto, como em produção: um arquivo citado e inexistente falha aqui.
+      - name: Arquivos estáticos
+        run: python manage.py collectstatic --noinput
+      - name: Testes
+        run: python manage.py test --parallel 4

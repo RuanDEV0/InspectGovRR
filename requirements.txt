@@ -1,6 +1,24 @@
-Django>=6.0,<6.1
-django-environ>=0.12,<1
-httpx>=0.28,<1
-psycopg[binary]>=3.2,<4
-gunicorn>=23,<24
-whitenoise>=6.9,<7
+# Todas as versões são exatas (==), diretas e transitivas, para que site,
+# scheduler e GitHub Actions instalem o mesmo conjunto testado.
+# Para atualizar, veja docs/engenharia-e-operacao.md#dependências.
+
+# Dependências diretas
+Django==6.0.9
+django-environ==0.14.0
+httpx==0.28.1
+ijson==3.6.0
+psycopg[binary]==3.3.6
+gunicorn==23.0.0
+whitenoise==6.12.0
+
+# Dependências transitivas (saída de `pip freeze` no ambiente testado)
+anyio==4.15.1
+asgiref==3.13.0
+certifi==2026.10.23
+h11==0.16.0
+httpcore==1.0.9
+idna==3.20
+packaging==26.4
+psycopg-binary==3.3.6
+sqlparse==0.6.0
+typing_extensions==4.16.0

@@ -14,7 +14,7 @@ case "${FIPLAN_INITIAL_LOAD_ENABLED:-false}" in
         ;;
 esac
 
-exec gunicorn InspectGovRR.wsgi:application \
+exec gunicorn OpenRastro.wsgi:application \
     --bind "0.0.0.0:${PORT:-8000}" \
     --workers "${WEB_CONCURRENCY:-2}" \
     --access-logfile - \

@@ -10,9 +10,9 @@
             <h3><a href="{% url 'contratos:supplier' contract.supplier_id %}">{{ contract.supplier_name }}</a></h3>
             <p>Contrato nº {{ contract.number }} · {{ contract.agency_name }}</p>
             {% if contract.subject %}<p class="expiring-item__subject">{{ contract.subject|truncatewords:28 }}</p>{% endif %}
-            {% if contract.sei_url %}<a class="supplier-card__lookup" href="{{ contract.sei_url }}" target="_blank" rel="noopener noreferrer">{% icon 'external' %}Abrir o processo no SEI<span class="sr-only"> do contrato {{ contract.number }}, abre em nova aba</span></a>{% endif %}
+            {% if contract.sei_url %}<a class="supplier-lookup" href="{{ contract.sei_url }}" target="_blank" rel="noopener noreferrer">{% icon 'external' %}Abrir o processo no SEI<span class="sr-only"> do contrato {{ contract.number }}, abre em nova aba</span></a>{% endif %}
         </div>
-        {% include 'components/ui/amount.html' with value=contract.contracted only %}
+        <div class="expiring-item__value">{% include 'components/ui/amount.html' with value=contract.contracted only %}</div>
     </li>
     {% endwith %}{% endfor %}
 </ul>

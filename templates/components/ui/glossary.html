@@ -1,10 +1,11 @@
 {% load portal %}
 <ul class="ui-glossary">
     {% for item in terms %}
-    <li>
+    <li id="{{ item.slug }}">
         <details>
             <summary><span><span class="ui-glossary__plain">{{ item.plain }}</span><span class="ui-glossary__term">Termo técnico: {{ item.term }}</span></span>{% icon 'chevron-down' %}</summary>
             <p>{{ item.explanation }}</p>
+            {% if item.module_url %}<a class="ui-link" href="{{ item.module_url }}">Ver em {{ item.module_label }}{% icon 'arrow-right' %}</a>{% endif %}
         </details>
     </li>
     {% endfor %}
