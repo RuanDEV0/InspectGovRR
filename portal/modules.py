@@ -107,18 +107,18 @@ AVAILABLE = (
 )
 
 UPCOMING = (
-    Module('Impostos e taxas arrecadados', 'Arrecadação', 'Detalhe do que o estado recebe, tributo por tributo.', 'impostos', group='entra'),
-    Module('Dinheiro reservado para gastos', 'Empenhos', 'O primeiro passo de toda despesa: o valor é separado no orçamento.', 'reservado', group='sai'),
-    Module('Serviços entregues e conferidos', 'Liquidação', 'Quando o governo confirma que recebeu o produto ou o serviço.', 'conferido', group='sai'),
-    Module('Contas para o ano seguinte', 'Restos a pagar', 'Despesas de um ano que ficaram para ser pagas depois.', 'ano-seguinte', group='sai'),
-    Module('Em que o dinheiro é gasto', 'Tipos de despesa', 'Pessoal, obras, materiais, serviços e outras áreas.', 'tipos-despesa', group='sai'),
-    Module('Dia a dia ou investimento', 'Categorias econômicas', 'Separa a manutenção da máquina pública dos investimentos.', 'categorias', group='sai'),
-    Module('Gastos por fornecedor', 'Despesas por credor', 'Quanto cada empresa recebeu, em todos os tipos de gasto.', 'fornecedor', group='recebe'),
-    Module('Tipos de contrato', 'Tipos de contrato', 'Como os contratos são classificados.', 'tipos-contrato', group='recebe'),
-    Module('Como o governo escolhe quem vende', 'Modalidades de licitação', 'Pregão, concorrência e outras formas de compra.', 'licitacao', group='recebe'),
-    Module('Dinheiro repassado aos Poderes', 'Repasse de poderes', 'Quanto vai para Assembleia, Justiça, Ministério Público e outros.', 'repasse', group='administra'),
-    Module('Bens do estado', 'Patrimônio', 'Prédios, veículos e equipamentos públicos.', 'patrimonio', group='administra'),
-    Module('Cargos e órgãos principais', 'Principais cargos e órgãos', 'Quem ocupa os principais postos da administração.', 'cargos', group='administra'),
+    Module('Impostos e taxas arrecadados', 'Arrecadação', 'Detalhe do que o estado recebe, tributo por tributo.', 'impostos', nav_label='impostos e taxas', group='entra'),
+    Module('Dinheiro reservado para gastos', 'Empenhos', 'O primeiro passo de toda despesa: o valor é separado no orçamento.', 'reservado', nav_label='empenhos', group='sai'),
+    Module('Serviços entregues e conferidos', 'Liquidação', 'Quando o governo confirma que recebeu o produto ou o serviço.', 'conferido', nav_label='liquidação', group='sai'),
+    Module('Contas para o ano seguinte', 'Restos a pagar', 'Despesas de um ano que ficaram para ser pagas depois.', 'ano-seguinte', nav_label='restos a pagar', group='sai'),
+    Module('Em que o dinheiro é gasto', 'Tipos de despesa', 'Pessoal, obras, materiais, serviços e outras áreas.', 'tipos-despesa', nav_label='tipos de despesa', group='sai'),
+    Module('Dia a dia ou investimento', 'Categorias econômicas', 'Separa a manutenção da máquina pública dos investimentos.', 'categorias', nav_label='categorias econômicas', group='sai'),
+    Module('Gastos por fornecedor', 'Despesas por credor', 'Quanto cada empresa recebeu, em todos os tipos de gasto.', 'fornecedor', nav_label='gastos por fornecedor', group='recebe'),
+    Module('Tipos de contrato', 'Tipos de contrato', 'Como os contratos são classificados.', 'tipos-contrato', nav_label='tipos de contrato', group='recebe'),
+    Module('Como o governo escolhe quem vende', 'Modalidades de licitação', 'Pregão, concorrência e outras formas de compra.', 'licitacao', nav_label='licitações', group='recebe'),
+    Module('Dinheiro repassado aos Poderes', 'Repasse de poderes', 'Quanto vai para Assembleia, Justiça, Ministério Público e outros.', 'repasse', nav_label='repasse aos Poderes', group='administra'),
+    Module('Bens do estado', 'Patrimônio', 'Prédios, veículos e equipamentos públicos.', 'patrimonio', nav_label='patrimônio', group='administra'),
+    Module('Cargos e órgãos principais', 'Principais cargos e órgãos', 'Quem ocupa os principais postos da administração.', 'cargos', nav_label='principais cargos e órgãos', group='administra'),
 )
 
 

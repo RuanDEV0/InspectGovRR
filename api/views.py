@@ -19,7 +19,7 @@ from integrations.jobs import JOBS
 from integrations.models import JobRun, JobSetting
 from pagamentos.comparison import ComparisonError, resolve_comparison, year_summary
 from pagamentos.models import PaymentMonth
-from pagamentos.views import CACHE_SECONDS, PAYROLL, data_version, label_nature, per_hundred, year_filter
+from pagamentos.selectors import CACHE_SECONDS, PAYROLL, data_version, label_nature, per_hundred, year_filter
 from portal.errors import PUBLIC_ERRORS
 
 # Aumente quando mudar o formato do resumo guardado em cache.

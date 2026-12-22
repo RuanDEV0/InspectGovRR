@@ -1,102 +1,35 @@
 {% extends 'default.html' %}
 {% load static portal %}
 {% block title %}Transparência Cidadã · O dinheiro público de Roraima{% endblock %}
-{% block css %}<link rel="stylesheet" href="{% static 'css/pages/home/home.css' %}">{% endblock %}
+{% block css %}<link rel="stylesheet" href="{% static 'css/components/data.css' %}"><link rel="stylesheet" href="{% static 'css/pages/home/home.css' %}">{% endblock %}
 {% block content %}
-<header class="page-hero home-hero">
-    <div class="ui-container home-hero__inner">
-        <span class="ui-pill">{% icon 'shield-check' %}Registros da API Transparência RR, organizados para você</span>
-        <h1>Onde está o dinheiro público de Roraima?</h1>
-        <p class="page-hero__lead">Veja quanto o estado arrecada, para onde o dinheiro vai e quem recebe. Números oficiais, explicados em linguagem simples.</p>
-        <div class="ui-actions home-hero__actions">
-            {% include 'components/ui/link-button.html' with href='#caminho' label='Seguir o caminho do dinheiro' arrow=True only %}
-            {% url 'glossary' as glossary_url %}{% include 'components/ui/link-button.html' with href=glossary_url label='Entenda os termos' variant='ghost' only %}
-        </div>
-    </div>
-</header>
+{% include 'components/ui/page-hero.html' with title='O que você quer saber sobre o dinheiro de Roraima?' questions=questions only %}
 
-<div class="ui-container">
-    <nav class="home-board" id="caminho" aria-labelledby="path-title">
-        <div class="home-board__bar">
-            <span class="home-board__dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <h2 id="path-title">O caminho do dinheiro público</h2>
-            <span class="home-board__source">{% icon 'database' %}API Transparência RR</span>
-        </div>
-        <ol class="money-path">
+<div class="ui-container home-body">
+    <section aria-labelledby="path-title">
+        <h2 id="path-title">Ou siga o caminho do dinheiro</h2>
+        <div class="home-doors">
             {% for entry in groups %}
-            <li>
-                <a class="money-path__step" href="#{{ entry.group.key }}">
-                    {% icon entry.group.icon 'ui-glyph--lg' tone=entry.group.tone %}
-                    <span class="money-path__number">Parte {{ forloop.counter }}</span>
-                    <strong>{{ entry.group.title }}</strong>
-                    <span class="money-path__text">{{ entry.group.description }}</span>
-                    <span class="money-path__count">{{ entry.available|length }} tema{{ entry.available|length|pluralize }} disponíve{{ entry.available|length|pluralize:'l,is' }}</span>
-                </a>
-            </li>
+            <section class="home-door" id="{{ entry.group.key }}" aria-labelledby="group-{{ entry.group.key }}">
+                {% icon entry.group.icon 'ui-glyph--lg' tone=entry.group.tone %}
+                <h3 id="group-{{ entry.group.key }}">{{ entry.group.title }}</h3>
+                <p class="home-door__text">{% if entry.group.key == 'sai' %}{% term 'empenho' 'Reservado' %} → {% term 'liquidacao' 'conferido' %} → {% term 'pagamento' 'pago' %}{% else %}{{ entry.group.description }}{% endif %}</p>
+                <ul class="ui-rows ui-rows--stacked">
+                    {% for row in entry.rows %}
+                    <li>{% include 'components/ui/row.html' with href=row.url title=row.title short_title=row.short_title subtitle=row.subtitle value=row.value only %}</li>
+                    {% endfor %}
+                </ul>
+                {% if entry.upcoming %}<p class="home-door__soon">Em breve: {{ entry.upcoming }}.</p>{% endif %}
+            </section>
             {% endfor %}
-        </ol>
-    </nav>
-
-    <div id="temas">
-    {% for entry in groups %}
-    <section class="ui-section home-group" id="{{ entry.group.key }}" aria-labelledby="group-{{ entry.group.key }}">
-        <div class="home-group__intro">
-            <span class="ui-eyebrow">Parte {{ forloop.counter }} de {{ groups|length }}</span>
-            <h2 id="group-{{ entry.group.key }}">{{ entry.group.title }}</h2>
-            <p>{{ entry.group.description }}</p>
-            {% if entry.steps %}
-            <ol class="money-steps">
-                {% for step in entry.steps %}
-                <li>
-                    <strong>{{ step.title }}</strong>
-                    <span>{{ step.text }}</span>
-                    <span class="ui-official">Termo técnico: <strong>{{ step.term.term }}</strong></span>
-                </li>
-                {% endfor %}
-            </ol>
-            {% endif %}
         </div>
-        <div class="home-group__themes">
-            {% for item in entry.available %}{% include 'components/ui/module-card.html' with module=item.module highlight=item.highlight only %}{% endfor %}
-            {% if entry.upcoming %}
-            <h3 class="home-group__soon">Em preparação</h3>
-            <ul class="upcoming-grid">
-                {% for module in entry.upcoming %}
-                <li class="upcoming-card">
-                    {% icon module.icon tone=module.tone %}
-                    <div>
-                        <h4>{{ module.title }}</h4>
-                        <p>{{ module.description }}</p>
-                        <span class="ui-official">Nome oficial: {{ module.official }}</span>
-                    </div>
-                    <span class="ui-badge ui-badge--neutral">Em breve</span>
-                </li>
-                {% endfor %}
-            </ul>
-            {% endif %}
-        </div>
-    </section>
-    {% endfor %}
-    </div>
-    {% if has_highlights %}<p class="ui-note home-note">Confira sempre o período de cada número. Os rankings mostram uma seleção de registros e podem não representar o total do estado.</p>{% endif %}
-
-    <section class="ui-section home-glossary" aria-labelledby="glossary-title">
-        <div>
-            {% include 'components/ui/section-heading.html' with heading_id='glossary-title' eyebrow='Em palavras simples' title='Termos do orçamento sem complicação' description='As palavras técnicas da administração pública, traduzidas para o dia a dia.' only %}
-            {% url 'glossary' as glossary_url %}
-            {% include 'components/ui/link-button.html' with href=glossary_url label='Ver todos os termos' variant='ghost' arrow=True only %}
-        </div>
-        {% include 'components/ui/glossary.html' with terms=glossary only %}
+        {% if has_highlights %}<p class="ui-note">Confira sempre o período de cada número. Os rankings mostram uma seleção de registros e podem não representar o total do estado; somas e equivalências são contas do portal.</p>{% endif %}
     </section>
 
     <section class="ui-cta" aria-labelledby="cta-title">
         <h2 id="cta-title">Dinheiro público é dinheiro seu.</h2>
-        <p>Acompanhar é o primeiro passo. Se algo parecer estranho, a ouvidoria do estado é o canal oficial para pedir explicações.</p>
-        <div class="ui-actions">
-            {% url 'receita_arrecadada:index' as revenue_url %}
-            {% include 'components/ui/link-button.html' with href=revenue_url label='Começar pela arrecadação' arrow=True only %}
-            {% include 'components/ui/link-button.html' with href=ombudsman_url label='Falar com a ouvidoria' variant='ghost' external=True only %}
-        </div>
+        <p>Se algo parecer estranho, a ouvidoria do estado é o canal oficial para pedir explicações.</p>
+        {% include 'components/ui/link-button.html' with href=ombudsman_url label='Falar com a ouvidoria' variant='ghost' external=True only %}
     </section>
 </div>
 {% endblock %}

@@ -1,6 +1,8 @@
 """Termos técnicos traduzidos para linguagem simples, reutilizados pelas páginas."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from .modules import GROUPS
 
 
 @dataclass(frozen=True)
@@ -8,6 +10,9 @@ class Term:
     term: str
     plain: str
     explanation: str
+    slug: str = ''
+    group: str = ''  # chave de GLOSSARY_GROUPS
+    module: str = ''  # url_name do tema em que o termo aparece; vazio quando nenhum
 
 
 TERMS = {
@@ -102,17 +107,25 @@ TERMS = {
 }
 
 
+# Os quatro grupos do caminho do dinheiro (portal/modules.py) e um quinto para o que é sobre os dados.
+GLOSSARY_GROUPS = (*((group.key, group.title) for group in GROUPS), ('fonte', 'Sobre a fonte e os dados'))
+
+_PLACES = {
+    'receita': ('entra', 'receita_arrecadada:index'), 'tesouro': ('entra', 'receita_arrecadada:index'),
+    'unidade': ('administra', 'unidades:list'), 'fundo': ('administra', 'unidades:list'),
+    'empenho': ('sai', 'diarias:index'), 'liquidacao': ('sai', 'contratos:index'), 'pagamento': ('sai', 'pagamentos:index'),
+    'restos': ('sai', ''), 'natureza': ('sai', 'pagamentos:index'),
+    'credor': ('recebe', 'pagamentos:index'), 'diaria': ('recebe', 'diarias:index'),
+    'bruto': ('recebe', 'remuneracoes:index'), 'liquido': ('recebe', 'remuneracoes:index'),
+    'matricula': ('recebe', 'remuneracoes:index'), 'contrato': ('recebe', 'contratos:index'),
+    'vigencia': ('recebe', 'contratos:index'), 'aditivo': ('recebe', 'contratos:index'),
+    'fiscal': ('recebe', 'contratos:index'), 'processo_sei': ('recebe', 'contratos:index'),
+    'estorno': ('fonte', 'diarias:index'), 'exercicio': ('fonte', 'diarias:index'), 'api_transparencia': ('fonte', ''),
+}
+TERMS = {
+    slug: replace(item, slug=slug, group=_PLACES[slug][0], module=_PLACES[slug][1]) for slug, item in TERMS.items()
+}
+
+
 def terms(*slugs):
     return [TERMS[slug] for slug in slugs]
-
-
-MONEY_PATH = (
-    {'icon': 'arrecadacao', 'tone': 'green', 'title': 'Entra', 'term': TERMS['receita'],
-     'text': 'O estado recebe impostos, taxas e repasses do governo federal.'},
-    {'icon': 'reservado', 'tone': 'ink', 'title': 'É reservado', 'term': TERMS['empenho'],
-     'text': 'Antes de comprar, o valor é separado no orçamento.'},
-    {'icon': 'conferido', 'tone': 'teal', 'title': 'É conferido', 'term': TERMS['liquidacao'],
-     'text': 'O governo confere se recebeu o que comprou.'},
-    {'icon': 'pago', 'tone': 'blue', 'title': 'É pago', 'term': TERMS['pagamento'],
-     'text': 'O dinheiro sai da conta pública para quem vendeu.'},
-)

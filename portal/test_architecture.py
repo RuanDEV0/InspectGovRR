@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -146,6 +147,50 @@ SAMPLES = {
         ],
         [('requirements-dev.txt', '# nota\n-r requirements.txt\npsycopg[binary]==3.3.6\n')],
     ),
+    'UI-2': (
+        [('a/templates/a.html', '<i style="width: 3%"></i>'), ('templates/components/ui/row.html', "<i style='margin:0'>"),
+         ('a/templates/a.html', '<i {% if w %}style="x"{% endif %}>'), ('a/templates/a.html', '<i STYLE="x">'),
+         ('a/templates/a.html', '<style>.a{ margin: 0; }</style>')],
+        [('templates/components/ui/bar.html', '<i style="width: 3%">'), ('a/templates/a.html', '<i class="x-style="></i>'),
+         ('a/templates/a.html', '{% comment %}<i style="x">{% endcomment %}')],
+    ),
+    'UI-3': (
+        [('a/templates/a.html', "{% include 'components/ui/amount.html' with value=x %}"),
+         ('a/templates/a.html', '{% include "components/ui/amount.html" %}'),
+         ('a/templates/a.html', "{% include 'components/ui/amount.html' with title='50% do total' %}"),
+         ('a/templates/a.html', "{% include 'components/ui/amount.html' with value='ver only agora' %}")],
+        [('a/templates/a.html', "{% include 'components/ui/amount.html' with value=x only %}"),
+         ('a/templates/a.html', "{% include 'components/ui/amount.html' with title='50% do total' only %}"),
+         ('a/templates/a.html', "{% include 'a/_row.html' %}")],
+    ),
+    'UI-4': (
+        [('a/static/a/index.css', '.a .ui-card{ margin: 0; }'), ('static/css/pages/b.css', '@media (max-width: 760px){ .ui-badge{ margin: 0; } }'),
+         ('a/static/a/index.css', '.a [class*="ui-card"]{ margin: 0; }')],
+        [('static/css/components/ui.css', '.ui-card{ margin: 0; }'), ('a/static/a/index.css', '/* .ui-card */ .a-ui-card{ margin: 0; }')],
+    ),
+    'UI-5': (
+        [('a/templates/a.html', '<h1>Título</h1>'), ('a/templates/a.html', '<h1 class="x">'), ('a/templates/a.html', '<H1>')],
+        [('templates/components/ui/page-hero.html', '<h1>{{ title }}</h1>'), ('a/templates/a.html', '<h2>Título</h2>')],
+    ),
+    'UI-6': (
+        [('a/templates/a.html', '<script>x()</script>'), ('a/templates/a.html', '<script type="module">'),
+         ('a/templates/a.html', '<script data-src="x">x()</script>'), ('a/templates/a.html', '<SCRIPT>x()</SCRIPT>')],
+        [('a/templates/a.html', '<script src="{% static \'a.js\' %}" defer></script>'), ('templates/default.html', '<script>x()</script>'),
+         ('a/templates/a.html', '<script\n    src="a.js" defer></script>')],
+    ),
+    'UI-7': (
+        [('a/static/a/index.css', '@media (max-width: 900px){ .a{ margin: 0; } }'),
+         ('static/css/components/b.css', '@media (min-width: 1021px){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media screen and (width > 40em){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media (760px < width < 900px){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media (480px <= width <= 900px){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media (max-width: calc(900px)){ .a{ margin: 0; } }')],
+        [('a/static/a/index.css', '@media (max-width: 760px){ .a{ max-width: 900px; } }'),
+         ('a/static/a/index.css', '@media (width > 1020px){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media (480px < width <= 760px){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media (max-width: 760px) and (max-height: 500px){ .a{ margin: 0; } }'),
+         ('a/static/a/index.css', '@media (prefers-reduced-motion: reduce){ .a{ margin: 0; } }')],
+    ),
 }
 
 
@@ -165,7 +210,8 @@ class ProjectRulesTests(SimpleTestCase):
             self.assertRegex(reason, r'^([A-Z]\d+[.:]|Decisão: )', f'{key} precisa citar o achado ou a decisão')
 
     def test_each_rule_refuses_the_mistake_and_accepts_the_right_form(self):
-        self.assertEqual(set(SAMPLES), set(check_rules.RULES) - {'ENV-1'})
+        # ENV-1 e UI-1 comparam arquivos entre si e têm teste próprio.
+        self.assertEqual(set(SAMPLES), set(check_rules.RULES) - {'ENV-1', 'UI-1'})
         for rule, (refused, accepted) in SAMPLES.items():
             for path, text in refused:
                 with self.subTest(rule=rule, refused=text):
@@ -173,6 +219,38 @@ class ProjectRulesTests(SimpleTestCase):
             for path, text in accepted:
                 with self.subTest(rule=rule, accepted=text):
                     self.assertNotIn(rule, [item.rule for item in check_rules.check_text(path, text)])
+
+    def test_every_ui_class_used_in_a_template_has_style(self):
+        root = check_rules.ROOT
+        styled = {'ui-scope'}  # só agrupa; o estilo está nos elementos ui-scope__*.
+        for path in (root / 'static' / 'css').rglob('*.css'):
+            styled.update(re.findall(r'\.(ui-[\w-]+)', path.read_text(encoding='utf-8')))
+        missing = {}
+        for path in root.rglob('templates/**/*.html'):
+            relative = path.relative_to(root)
+            if '.venv' in relative.parts:
+                continue
+            for value in re.findall(r'class="([^"]*)"', path.read_text(encoding='utf-8')):
+                for name in re.findall(r'(?<![\w-])ui-[\w-]+', value):
+                    # "ui-badge--{{ tom }}" completa o nome na renderização.
+                    if not name.endswith('-') and name not in styled:
+                        missing[name] = relative.as_posix()
+        self.assertEqual(missing, {}, 'Classe usada em template sem regra em static/css/.')
+
+    def test_components_must_be_in_the_catalogue(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            components = root / 'templates' / 'components' / 'ui'
+            components.mkdir(parents=True)
+            (root / 'docs').mkdir()
+            (root / 'docs' / 'design-system.md').write_text('| `bar.html` | barra |\n| `glossary-section.html` |')
+            for name in ('bar.html', 'section.html', 'novo.html'):
+                (components / name).write_text('')
+            found = check_rules.uncatalogued_components(root)
+        # Um nome que é só o fim de outro não vale como entrada.
+        self.assertEqual([(item.path, item.rule) for item in found], [
+            ('templates/components/ui/novo.html', 'UI-1'), ('templates/components/ui/section.html', 'UI-1'),
+        ])
 
     def test_environment_variables_must_be_in_the_readme(self):
         with TemporaryDirectory() as folder:

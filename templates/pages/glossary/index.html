@@ -1,12 +1,22 @@
-{% extends 'default.html' %}
+{% extends 'module.html' %}
 {% block title %}Entenda os termos · Transparência Cidadã{% endblock %}
-{% block content %}
-{% url 'home' as home_url %}
-{% include 'components/ui/page-hero.html' with eyebrow='Em palavras simples' title='Entenda os termos do orçamento' description='A administração pública usa palavras técnicas. Aqui cada uma ganha uma tradução para o dia a dia, para você ler os números com segurança.' back_url=home_url back_label='Início' only %}
-<div class="ui-container">
-    <section class="ui-section" aria-labelledby="terms-title">
-        {% include 'components/ui/section-heading.html' with heading_id='terms-title' title='Glossário' description='Toque em cada item para ler a explicação completa.' only %}
-        {% include 'components/ui/glossary.html' with terms=glossary only %}
+
+{% block hero %}
+{% include 'components/ui/page-hero.html' with eyebrow='Entenda' title='O que quer dizer cada termo?' detail=detail only %}
+{% endblock %}
+
+{% block body %}
+{% for group in groups %}
+    <section id="grupo-{{ group.key }}" aria-labelledby="grupo-{{ group.key }}-title">
+        {% include 'components/ui/section-heading.html' with heading_id='grupo-'|add:group.key|add:'-title' title=group.title only %}
+        {% include 'components/ui/glossary.html' with terms=group.terms only %}
     </section>
-</div>
+{% endfor %}
+{% endblock %}
+
+{% block how %}
+<details class="ui-how__item">
+    <summary>De onde vêm as explicações</summary>
+    <p>Elas são do portal, escritas em linguagem simples. Não fazem parte dos registros da API Transparência RR.</p>
+</details>
 {% endblock %}
