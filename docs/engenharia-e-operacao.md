@@ -37,7 +37,21 @@ Ao criar um módulo, mantenha URLs, view, serviço, mapper, modelo, template e t
 | Suíte (`portal/test_architecture.py`) | O repositório inteiro, exemplos certos e errados de cada regra e se abrir uma página pública sem parâmetros tenta consultar a fonte. |
 | GitHub Actions (`.github/workflows/testes.yml`) | Em cada pull request e na `main`: dependências, regras, Ruff, configuração, migrações, estáticos e testes, com `DEBUG=False`. |
 
-As regras ficam em `tools/check_rules.py`, cada uma com a explicação que aparece para quem errar: camadas, coleta chamada em view, texto de exceção em log, comando, banco ou resposta, falha não contida em comando de coleta, escape de HTML, mapper sem a máscara de CPF, `float`, CPF em modelo, admin somente leitura, mensagens no catálogo, funções repetidas, cores fora dos tokens, versões exatas e variáveis de ambiente documentadas. `ruff.toml` cobre estilo, erros prováveis e segurança; não rode `ruff format`, que reformataria módulos alheios.
+As regras ficam em `tools/check_rules.py`, cada uma com a explicação que aparece para quem errar: camadas, coleta chamada em view, texto de exceção em log, comando, banco ou resposta, falha não contida em comando de coleta, escape de HTML, mapper sem a máscara de CPF, `float`, CPF em modelo, admin somente leitura, mensagens no catálogo, funções repetidas, cores fora dos tokens, versões exatas, variáveis de ambiente documentadas e o design system (abaixo). `ruff.toml` cobre estilo, erros prováveis e segurança; não rode `ruff format`, que reformataria módulos alheios.
+
+As regras do [design system](design-system.md) recusam:
+
+| Regra | O que é recusado |
+| --- | --- |
+| UI-1 | Componente em `templates/components/ui/` sem entrada no catálogo (só na suíte e no CI) |
+| UI-2 | `style=` fora de `bar.html` e `stack.html` |
+| UI-3 | `include` de `components/ui/` sem `only` |
+| UI-4 | Seletor `.ui-*` em CSS fora de `static/css/components/` |
+| UI-5 | `<h1>` fora de `page-hero.html` (a página de erro é a exceção) |
+| UI-6 | `<script>` escrito no template, fora de `default.html` |
+| UI-7 | `@media` com largura diferente de 480, 760 ou 1020 px |
+
+Elas não veem clareza, ordem de leitura, teclado nem a tela renderizada (a [revisão de tela](design-system.md#revisão-de-tela) cobre isso), classes montadas em variável, `include` com o nome em variável nem `@container`.
 
 A dívida anterior está em `EXCEPTIONS`, com um teto por arquivo e o motivo. **Essa lista só diminui:** acima do teto a verificação falha, e abaixo dele a suíte pede para reduzir a exceção.
 

@@ -9,7 +9,7 @@ As [travas automáticas](engenharia-e-operacao.md#travas-automáticas) aceitam a
 ## O que resolver primeiro
 
 1. **S5:** banco e web de desenvolvimento abertos para a rede local.
-2. **S6 e S7:** sem política de segurança de conteúdo; fichas de remuneração indexáveis.
+2. **S6:** sem política de segurança de conteúdo.
 
 ## Segurança e privacidade
 
@@ -21,7 +21,7 @@ As [travas automáticas](engenharia-e-operacao.md#travas-automáticas) aceitam a
 | S4 | O README dizia que as coletas não usavam `DJANGO_SECRET_KEY`. Elas a usam para gerar os identificadores públicos com `salted_hmac`. | Endereços públicos mudando entre ambientes; com chave fraca ou conhecida, descobrir CPFs por tentativa. | **Corrigido.** README, workflow e `.env.prod.example` mandam usar a mesma chave; com `DEBUG=False` a chave dos arquivos de exemplo é recusada. **Limite:** outra chave fraca continua aceita. |
 | S5 | `docker-compose.dev.yml` publica banco e `runserver` em todas as interfaces; `WEB_BIND_ADDRESS` existe no `.env.dev.example`, mas esse Compose não o usa. | Outra máquina da rede alcança o banco e um site com `DEBUG=True`. | **Aberto, média.** Prefixar as portas com `127.0.0.1`. O roteiro do n8n em contêiner acessa o site por `host.docker.internal` e precisa ser ajustado junto. |
 | S6 | Não há `Content-Security-Policy`. Existem um script inline em `templates/default.html` e atributos `style` com larguras calculadas. | Uma falha de escape teria uma barreira a menos. | **Aberto, média.** O Django 6 já traz suporte; começar em modo de relatório. |
-| S7 | A ficha de remuneração não envia `X-Robots-Tag: noindex`; a de diárias envia. | Buscadores podem indexar pessoas pelo nome. | **Aberto, média.** Enviar o mesmo cabeçalho. |
+| S7 | A ficha de remuneração não enviava `X-Robots-Tag: noindex`; a de diárias já enviava. | Buscadores podiam indexar pessoas pelo nome. | **Corrigido.** As duas fichas enviam o cabeçalho; há teste. |
 | S8 | O job com configuração inválida registrava o texto do `ValueError`, e o log do GitHub Actions é público. Uma `DATABASE_URL` mal escrita também aparecia em pedaços no traceback, inclusive da senha. | Valor de configuração ou parte da senha no log. | **Corrigido.** Registra job e classe do erro; a URL inválida é recusada sem repetir o conteúdo. |
 | S9 | O admin do modelo legado `Credor` listava `cnpj`, que podia conter CPF. | Dado pessoal visível no admin. | **Removido** com o modelo. |
 | S10 | Pendências já documentadas: sem limite de tentativas nem segundo fator no admin; ações do GitHub por tag, não por SHA; dependências sem hash; retenção de dados pessoais indefinida. | Vários. | **Aberto.** Ver [README](../README.md#cuidados-de-segurança) e [Dados e privacidade](dados-e-privacidade.md). |
@@ -31,8 +31,8 @@ As [travas automáticas](engenharia-e-operacao.md#travas-automáticas) aceitam a
 | Código | Achado | Situação e correção |
 | --- | --- | --- |
 | R1 | A regra 7 de [Produto e linguagem](produto-e-linguagem.md) proíbe consultar a API durante a navegação; [Engenharia](engenharia-e-operacao.md) permite por um proxy com cache que não existe. O perfil de timeout `live` do cliente está sem uso. | **Aberto.** Escolher uma redação. Hoje nenhuma página consulta a fonte; as travas barram cliente HTTP e chamada de coleta em views. |
-| R2 | `diarias/views.py` tem três mensagens de erro fora de `portal/errors.py`. Filtro inválido responde 400 em Pagamentos e 200 nos demais módulos. Os estados `DADOS-*` só existem em Pagamentos. | **Aberto.** Levar as mensagens ao catálogo e decidir um único código HTTP. |
-| R3 | Regras de Pagamentos moram em `pagamentos/views.py`, e `api/views.py` e `pagamentos/comparison.py` importam de lá. | **Aberto.** Criar `pagamentos/selectors.py` com consultas, rótulos e versão dos dados. |
+| R2 | Filtro inválido responde 400 em Pagamentos e 200 nos demais módulos. Os estados `DADOS-*` não existem em todos os módulos. | **Parcial em 21/12/2026.** As mensagens de Diárias estão em `portal/errors.py`; Contratos e Diárias usam `DADOS-001` sem dados. Falta decidir um único código HTTP. |
+| R3 | Regras de Pagamentos moram em `pagamentos/views.py`, e `api/views.py` e `pagamentos/comparison.py` importam de lá. | **Corrigido em 21/12/2026.** Consultas, rótulos e versão dos dados estão em `pagamentos/selectors.py`, e as exceções `CAMADA-2` saíram. |
 | R4 | Há 80 cores fixas (hexadecimais, `rgba()` e `hsl()`) fora de `static/css/tokens.css`, em oito arquivos; `ui.css` tem 30 e o mapa de diárias, 11. | **Aberto.** Promover as repetidas a tokens. |
 | R5 | A pasta `.idea/`, da máquina de quem desenvolve, está versionada. `static/css/paleta-cores.txt` repete em texto a paleta dos tokens, é publicada com os estáticos e nenhum código a usa. | **Aberto.** Retirar a pasta do Git e ignorá-la; mover a paleta para `docs/` ou apagá-la. |
 
@@ -53,10 +53,10 @@ Tempo de resposta local, em milissegundos:
 
 | Código | Achado | Correção sugerida (aberta) |
 | --- | --- | --- |
-| P1 | Em Pagamentos com área escolhida, órgãos, tipos de despesa, totais e lista ficam fora do cache. O paginador repete uma contagem já feita. | Guardar os agregados por recorte e informar a contagem ao paginador. |
+| P1 | Em Pagamentos com área escolhida, órgãos, tipos de despesa, totais e lista ficam fora do cache. O paginador repete uma contagem já feita. | **Corrigido em 21/12/2026.** O resumo de cada recorte vai para o cache e o paginador recebe a contagem já feita. A lista continua consultada a cada pedido. |
 | P2 | A lista ordena por valor sem índice e pula até a página pedida; o custo cresce com o número da página. | Medir um índice por mês e valor; limitar a última página. |
-| P3 | Início e páginas de contratos carregam o JSON inteiro do ano (fornecedores: 566 KB). O início usa só o resumo, de 229 bytes. | Buscar apenas os campos usados, com `only()` ou `values()`. |
-| P4 | `/contratos/vencendo/` envia 250 KB de HTML sem paginação. | Paginar, como em diárias. |
+| P3 | Início e páginas de contratos carregam o JSON inteiro do ano (fornecedores: 566 KB). O início usa só o resumo, de 229 bytes. | **Parcial em 21/12/2026.** A ficha do fornecedor e os vencimentos carregam só os campos que usam. O início lê só o resumo, ou a primeira linha, de cada conjunto. A lista de contratos usa o JSON inteiro. |
+| P4 | `/contratos/vencendo/` envia 250 KB de HTML sem paginação. | **Corrigido em 21/12/2026.** 20 contratos por página. |
 | P5 | `/api/v1/status/` faz duas consultas por job; os anos publicados são consultados um a um. | Agrupar em uma consulta. |
 | P6 | A coleta mensal de Pagamentos mantém a transação aberta durante o download. | Baixar e validar antes de abrir a transação. Medir a memória. |
 
