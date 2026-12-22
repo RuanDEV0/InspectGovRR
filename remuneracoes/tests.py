@@ -185,11 +185,13 @@ class PayrollDashboardTests(TestCase):
         with patch('integrations.fiplan_api.client.FiplanClient._get', side_effect=AssertionError('API chamada')):
             response = self.client.get('/remuneracoes/')
             self.assertContains(response, 'Agosto de 2026')
-            self.assertContains(response, 'R$ 16.210,00')
+            self.assertContains(response, 'R$ 16,21 mil')
             self.assertContains(response, '10,0 salários mínimos')
             self.assertContains(response, detail_url)
             self.assertNotContains(response, '00000000001')
             response = self.client.get(detail_url)
+            self.assertEqual(response['X-Robots-Tag'], 'noindex')
+            self.assertContains(response, 'R$ 16.210,00')
             self.assertContains(response, 'Vencimento mensal')
             self.assertContains(response, 'Não informado')
             self.assertNotContains(response, '00000000001')
@@ -212,6 +214,58 @@ class PayrollDashboardTests(TestCase):
         response = self.client.get('/remuneracoes/', {'mes': 'invalid'})
         self.assertContains(response, 'Selecione um ano e um mês válidos')
         self.assertContains(response, 'ENTRADA-001')
+
+    def test_arrows_go_to_the_nearest_month_and_name_the_missing_one(self):
+        self.sync()
+        rows = PayrollSnapshot.objects.get().rows
+        PayrollSnapshot.objects.create(year=2026, month=10, rows=rows)
+        pager = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 8}).context['pager']
+        self.assertEqual((pager['next_url'], pager['previous_url']), ('/remuneracoes/?ano=2026&mes=10', ''))
+        self.assertEqual(pager['missing'], 'Setembro de 2026 não está disponível.')
+        response = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 9})
+        self.assertContains(response, 'Ainda não há dados importados para este período.')
+        self.assertEqual(response.context['period'], 'Setembro de 2026')
+        self.assertIn('mes=8', response.context['pager']['previous_url'])
+
+    def test_arrows_keep_the_filters_and_the_agency_stays_selected(self):
+        self.sync()
+        PayrollSnapshot.objects.create(year=2026, month=10, rows=[])
+        response = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 8, 'orgao': 'Órgão 1', 'multiplas': '1'})
+        self.assertIn('orgao=', response.context['pager']['next_url'])
+        self.assertIn('multiplas=1', response.context['pager']['next_url'])
+        response = self.client.get('/remuneracoes/', {'ano': 2026, 'mes': 10, 'orgao': 'Órgão 1'})
+        self.assertContains(response, '<option value="Órgão 1" selected>Órgão 1</option>', html=True)
+
+    def test_unusable_agency_is_refused_and_not_echoed(self):
+        self.sync()
+        for value in ('\x00', 'a' * 201, '123.456.789-09'):
+            with self.subTest(value=value[:20]):
+                response = self.client.get('/remuneracoes/', {'orgao': value})
+                self.assertContains(response, 'ENTRADA-001')
+                self.assertEqual(response.context['chips'], [])
+                self.assertNotContains(response, '123.456.789-09')
+                self.assertNotContains(response, 'Último período disponível')
+
+    def test_year_without_reference_says_so(self):
+        snapshot = self.sync()
+        PayrollSnapshot.objects.create(year=2027, month=1, rows=snapshot.rows)
+        for url in ('/remuneracoes/', reverse('remuneracoes:detail', args=[2027, 1, snapshot.rows[0]['id']])):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertNotContains(response, 'é uma conta, não um julgamento')
+                self.assertContains(response, 'salário mínimo de referência cadastrado')
+
+    def test_role_that_is_only_a_cpf_is_not_shown(self):
+        snapshot = self.sync()
+        rows = snapshot.rows
+        for statement in rows[0]['statements']:
+            statement['role'] = '***.456.789-**'
+        for membership in rows[0]['memberships']:
+            membership['role'] = '***.456.789-**'
+        PayrollSnapshot.objects.filter(pk=snapshot.pk).update(rows=rows)
+        response = self.client.get(reverse('remuneracoes:detail', args=[2026, 8, rows[0]['id']]))
+        self.assertContains(response, 'Cargo não informado')
+        self.assertNotContains(response, '***.456.789-**')
 
     def test_mismatch_between_ranking_and_details_is_identified(self):
         self.api.rows[0]['valorTotalBruto'] = '20000'
