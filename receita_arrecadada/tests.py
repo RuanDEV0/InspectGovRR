@@ -67,9 +67,43 @@ class RevenueDashboardTests(TestCase):
         self.assertContains(response, 'Unidade de exemplo')
         self.assertContains(response, 'R$ 1,4 milhão')
         self.assertContains(response, 'R$ 1.400.000,00')
-        self.assertContains(response, 'Os 5 órgãos que mais arrecadaram')
+        self.assertContains(response, 'Quanto recebeu o único órgão ou fundo da lista')
         self.assertContains(response, 'UO')
+        self.assertNotContains(response, 'de cada R$ 100')
+        self.assertNotContains(response, 'ui-rows--keyed')
 
     def test_empty_page_explains_missing_data(self):
         response = self.client.get('/receita-arrecadada/')
         self.assertContains(response, 'Dados ainda não disponíveis')
+
+    def publish(self, *amounts, names=()):
+        RevenueSnapshot.objects.create(fiscal_year=2026, month_start=1, month_end=10, rows=[
+            {'unit_code': str(number), 'unit_name': names[number] if names else f'Unidade {number}', 'amount': amount}
+            for number, amount in enumerate(amounts)
+        ])
+        return self.client.get('/receita-arrecadada/')
+
+    def test_shares_use_two_decimals_and_match_the_bar(self):
+        response = self.publish('651.00', '217.00', '71.00', '35.00', '27.00')
+        self.assertContains(response, '65,03 de cada R$ 100')
+        self.assertContains(response, 'De cada R$ 100 destes 5 órgãos e fundos')
+        self.assertContains(response, 'ui-stack__part', count=5)
+        self.assertContains(response, 'Cálculo do portal')
+        self.assertContains(response, 'não o total do estado')
+
+    def test_negative_value_shows_no_parts_of_a_whole(self):
+        response = self.publish('100.00', '-5.00')
+        self.assertNotContains(response, 'ui-stack__part')
+        self.assertNotContains(response, 'ui-row__key')
+        self.assertNotContains(response, ' de cada R$ 100<')
+        self.assertContains(response, 'Quanto recebeu cada um dos 2 órgãos e fundos')
+
+    def test_only_treasury_and_traffic_department_explain_the_origin(self):
+        response = self.publish('3.00', '2.00', '1.00', names=(
+            'Tesouro do Estado', 'Departamento de Trânsito - DETRAN', 'Operações Especiais'))
+        self.assertContains(response, 'De onde vem?', count=2)
+
+    def test_snapshot_without_rows_is_an_empty_state(self):
+        response = self.publish()
+        self.assertContains(response, 'Ainda não há dados importados para este período.')
+        self.assertNotContains(response, 'ui-row__figure')

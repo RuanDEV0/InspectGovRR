@@ -1,133 +1,104 @@
-{% extends 'default.html' %}
+{% extends 'module.html' %}
 {% load static portal l10n %}
+
 {% block title %}Comparação de pagamentos entre anos · Transparência Cidadã{% endblock %}
 {% block css %}<link rel="stylesheet" href="{% static 'pagamentos/index.css' %}">{% endblock %}
-{% block content %}
+
+{% block hero %}
 {% url 'pagamentos:index' as payments_url %}
-{% include 'components/ui/page-hero.html' with module=current_module title='O estado pagou mais ou menos que antes?' eyebrow='Comparação entre anos' description='Os mesmos meses de dois anos, lado a lado: total, folha, tipos de despesa e órgãos.' back_url=payments_url back_label='Voltar aos pagamentos' period=period updated_at=updated_at only %}
-<div class="ui-container">
-    {% if filter_error %}
-    <section class="ui-section ui-section--tight">
-        {% url 'pagamentos:compare' as reset_url %}
-        {% include 'components/ui/empty-state.html' with title='Filtro inválido' description=filter_error action_url=reset_url action_label='Voltar à comparação' only %}
-    </section>
-    {% elif data %}
-    <section class="ui-section ui-section--tight" aria-label="Anos comparados">
+{% include 'components/ui/page-hero.html' with module=current_module title='O estado pagou mais ou menos que antes?' eyebrow='Comparação entre anos' back_url=payments_url back_label='Voltar aos pagamentos' period=period updated_at=updated_at only %}
+{% endblock %}
+
+{% block body %}
+{% if filter_error %}
+    {% url 'pagamentos:compare' as reset_url %}
+    {% include 'components/ui/empty-state.html' with title='Filtro inválido' description=filter_error action_url=reset_url action_label='Voltar à comparação' only %}
+{% elif data %}
+    {% if warning %}{% include 'components/ui/alert.html' with text=warning only %}{% endif %}
+    <section aria-label="Anos comparados">
         {% if references|length > 1 %}
-        <form class="ui-filters" method="get">
+        {% scope submit='Comparar' %}
             <div class="ui-field"><label for="compare-year">Comparar {{ year|unlocalize }} com</label>
                 <select name="ano" id="compare-year">
                     {% for option in references %}<option value="{{ option|unlocalize }}"{% if option == reference %} selected{% endif %}>{{ option|unlocalize }}</option>{% endfor %}
                 </select>
             </div>
-            <button class="ui-button" type="submit">Comparar</button>
-        </form>
+        {% endscope %}
         {% endif %}
         <p class="ui-note">Compara {{ period }} com {{ previous_period }}. Só entram meses coletados ou conferidos depois de terminarem.</p>
-        {% if limits %}<ul class="ui-note payment-limits">{% for item in limits %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
-        <p class="ui-note">Registros coletados em {{ updated_at }}; contagem conferida com a fonte em {{ verified_at }}.</p>
-        {% if failed_update %}<p class="payment-status" role="status">{{ refresh_warning }} {{ updated_at }}.</p>{% endif %}
+        {% if limits %}<ul class="ui-note payment-list">{% for item in limits %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
     </section>
 
-    <section class="ui-section ui-section--tight" aria-labelledby="compare-total">
-        <div class="payment-receipt">
-            <span class="ui-eyebrow">{{ period }}</span>
-            <h2 id="compare-total">Quanto o estado pagou?</h2>
-            <p class="payment-receipt__total">{% include 'components/ui/amount.html' with value=data.total.current only %}</p>
-            {% if data.total.direction %}<p><strong>{{ data.total.difference|brl_compact }} {{ data.total.direction }}</strong> que no mesmo período de {{ reference|unlocalize }}{% if data.total.percent %} ({{ data.total.percent }}% {{ data.total.direction }}){% endif %}.</p>
-            {% elif data.total.difference is not None %}<p>O total é igual ao do mesmo período de {{ reference|unlocalize }}.</p>{% endif %}
-            <dl class="payment-receipt__facts">
-                <div><dt>Total em {{ reference|unlocalize }}</dt><dd>{{ data.total.previous|brl_compact }}</dd></div>
-                <div><dt>Pagamentos registrados em {{ year|unlocalize }}</dt><dd>{{ data.count.current|count }}</dd></div>
-                <div><dt>Pagamentos registrados em {{ reference|unlocalize }}</dt><dd>{{ data.count.previous|count }}</dd></div>
-            </dl>
+    <section id="total" aria-labelledby="compare-total">
+        {% include 'components/ui/section-heading.html' with heading_id='compare-total' title='Quanto o estado pagou?' only %}
+        {% if data.total.direction %}<p><strong>{{ data.total.difference|brl_compact }} {{ data.total.direction }}</strong> que no mesmo período de {{ reference|unlocalize }}{% if data.total.percent %} ({{ data.total.percent }}% {{ data.total.direction }}){% endif %}.</p>
+        {% elif data.total.difference is not None %}<p>O total é igual ao do mesmo período de {{ reference|unlocalize }}.</p>{% endif %}
+        {% include 'components/ui/figures.html' with items=figures only %}
+        <details class="ui-more">
+            <summary>Como calculamos</summary>
             <p class="ui-note">Cálculo do InspectGovRR: soma dos valores de pagamento informados pela API Transparência RR, sem correção pela inflação. O percentual é a diferença dividida pelo valor de {{ reference|unlocalize }}.</p>
-            <p class="ui-note">A soma inclui pagamentos a outros órgãos e fundos do estado, a bancos e à previdência. Uma diferença entre os anos não indica irregularidade: ela pode vir da classificação dos registros, da organização dos órgãos ou do momento do lançamento.</p>
-        </div>
+        </details>
     </section>
 
-    <section class="ui-section ui-section--tight" aria-labelledby="compare-payroll">
+    <section id="folha" aria-labelledby="compare-payroll">
         {% include 'components/ui/section-heading.html' with heading_id='compare-payroll' title='Folha e operações entre órgãos' only %}
-        <ul class="payment-compare">
-            <li class="payment-compare__row">
-                <h3>Folha de pagamento</h3>
-                <dl>
-                    <div><dt>{{ year|unlocalize }}</dt><dd>{% if data.payroll.current is None %}Sem registros neste ano{% else %}{{ data.payroll.current|brl_compact }}{% if data.payroll.current_share is not None %}<small>{{ data.payroll.current_share|brl }} de cada R$ 100</small>{% endif %}{% endif %}</dd></div>
-                    <div><dt>{{ reference|unlocalize }}</dt><dd>{% if data.payroll.previous is None %}Sem registros neste ano{% else %}{{ data.payroll.previous|brl_compact }}{% if data.payroll.previous_share is not None %}<small>{{ data.payroll.previous_share|brl }} de cada R$ 100</small>{% endif %}{% endif %}</dd></div>
-                </dl>
-                {% include 'pagamentos/_change.html' with item=data.payroll only %}
-            </li>
-            <li class="payment-compare__row">
-                <h3>Parte paga a órgãos do próprio estado</h3>
-                <dl>
-                    <div><dt>{{ year|unlocalize }}</dt><dd>{% if data.internal.current is None %}Sem registros neste ano{% else %}{{ data.internal.current|brl_compact }}{% endif %}</dd></div>
-                    <div><dt>{{ reference|unlocalize }}</dt><dd>{% if data.internal.previous is None %}Sem registros neste ano{% else %}{{ data.internal.previous|brl_compact }}{% endif %}</dd></div>
-                </dl>
-                {% include 'pagamentos/_change.html' with item=data.internal only %}
-            </li>
-        </ul>
-        <p class="ui-note">A folha soma os registros que a fonte classifica como “Folha de Pagamento”. A operação entre órgãos é a modalidade 91 da natureza de despesa.</p>
+        {% include 'pagamentos/_rows.html' with rows=group_rows only %}
     </section>
 
-    <section class="ui-section ui-section--tight" aria-labelledby="compare-months">
-        {% include 'components/ui/section-heading.html' with heading_id='compare-months' title='Mês a mês' description='As barras usam a mesma escala nos dois anos.' only %}
-        <ul class="payment-compare">
-            {% for item in data.months %}
-            <li class="payment-compare__row">
-                <h3>{{ item.name }}</h3>
-                <dl class="payment-compare__bars">
-                    <div><dt>{{ year|unlocalize }}</dt><dd>{{ item.current|brl_compact }}</dd><span class="payment-branch__track" aria-hidden="true"><span style="width: {{ item.current_width }}%"></span></span></div>
-                    <div class="is-previous"><dt>{{ reference|unlocalize }}</dt><dd>{{ item.previous|brl_compact }}</dd><span class="payment-branch__track" aria-hidden="true"><span style="width: {{ item.previous_width }}%"></span></span></div>
-                </dl>
-                {% include 'pagamentos/_change.html' with item=item only %}
+    <section id="meses" aria-labelledby="compare-months">
+        {% include 'components/ui/section-heading.html' with heading_id='compare-months' title='Mês a mês' description='As barras usam a mesma escala: a primeira é o ano mais recente, a segunda o anterior.' only %}
+        <ul class="ui-rows">
+            {% for item in month_rows %}
+            <li>
+                {% include 'components/ui/row.html' with title=item.title subtitle=item.subtitle value=item.value note=item.note only %}
+                {% include 'components/ui/bar.html' with width=item.current_width only %}
+                {% include 'components/ui/bar.html' with width=item.previous_width tone='muted' only %}
             </li>
             {% endfor %}
         </ul>
     </section>
 
-    <section class="ui-section ui-section--tight" aria-labelledby="compare-natures">
+    <section id="despesas" aria-labelledby="compare-natures">
         {% include 'components/ui/section-heading.html' with heading_id='compare-natures' title='Em que tipo de despesa mudou?' description='Os tipos são casados pelo código informado em cada registro, do maior para o menor valor.' only %}
-        <ul class="payment-compare">
-            {% for row in data.natures|slice:':8' %}{% include 'pagamentos/_compare_row.html' with row=row year=year reference=reference only %}{% endfor %}
-        </ul>
-        {% if data.natures|length > 8 %}
-        <details class="payment-more">
-            <summary>Ver os demais tipos de despesa</summary>
-            <ul class="payment-compare">
-                {% for row in data.natures|slice:'8:' %}{% include 'pagamentos/_compare_row.html' with row=row year=year reference=reference only %}{% endfor %}
-            </ul>
+        {% include 'pagamentos/_rows.html' with rows=nature_rows only %}
+        {% if nature_rest %}
+        <details class="ui-more">
+            <summary>Ver os demais tipos de despesa ({{ nature_rest|length }})</summary>
+            {% include 'pagamentos/_rows.html' with rows=nature_rest only %}
         </details>
         {% endif %}
     </section>
 
-    <section class="ui-section ui-section--tight" aria-labelledby="compare-units">
+    <section id="orgaos" aria-labelledby="compare-units">
         {% include 'components/ui/section-heading.html' with heading_id='compare-units' title='E em cada órgão?' description='Só os órgãos e fundos cujo código aparece nos dois anos. Mudanças de organização podem explicar parte das diferenças.' only %}
-        <details class="payment-more">
-            <summary>Ver órgãos presentes nos dois anos ({{ data.units|length }})</summary>
-            <ul class="payment-compare">
-                {% for row in data.units %}{% include 'pagamentos/_compare_row.html' with row=row year=year reference=reference only %}{% endfor %}
-            </ul>
+        <details class="ui-more">
+            <summary>Ver órgãos presentes nos dois anos ({{ unit_rows|length }})</summary>
+            {% include 'pagamentos/_rows.html' with rows=unit_rows only %}
         </details>
         {% if data.single_year_units %}
-        <details class="payment-more">
+        <details class="ui-more">
             <summary>Órgãos que aparecem em só um dos anos ({{ data.single_year_units }})</summary>
             <p class="ui-note">Ficam fora da comparação por órgão, mas entram nos totais do estado.</p>
-            <ul>
+            <ul class="payment-list">
                 {% for row in data.units_only_current %}<li>{{ row.label }}: {{ row.total|brl_compact }}, só em {{ year|unlocalize }}</li>{% endfor %}
                 {% for row in data.units_only_previous %}<li>{{ row.label }}: {{ row.total|brl_compact }}, só em {{ reference|unlocalize }}</li>{% endfor %}
             </ul>
         </details>
         {% endif %}
     </section>
+{% else %}
+    {% url 'pagamentos:index' as payments_url %}
+    {% include 'components/ui/empty-state.html' with title='Comparação ainda não disponível' description=unavailable_message action_url=payments_url action_label='Voltar aos pagamentos' only %}
+{% endif %}
+{% endblock %}
 
-    <p class="ui-note">Fonte: <a href="https://www.transparencia.rr.gov.br/despesas-detalhes-pagamento">Portal da Transparência de Roraima</a>.</p>
-    {% else %}
-    <section class="ui-section ui-section--tight">
-        {% include 'components/ui/empty-state.html' with title='Comparação ainda não disponível' description=unavailable_message action_url=payments_url action_label='Voltar aos pagamentos' only %}
-    </section>
-    {% endif %}
-    <section class="ui-section ui-section--tight">
-        {% include 'components/ui/glossary-section.html' with terms=glossary only %}
-    </section>
-</div>
+{% block how %}
+<details class="ui-how__item">
+    <summary>O que a soma inclui</summary>
+    <p>A soma inclui pagamentos a outros órgãos e fundos do estado, a bancos e à previdência. Uma diferença entre os anos pode vir da classificação dos registros, da organização dos órgãos ou do momento do lançamento.</p>
+</details>
+<details class="ui-how__item">
+    <summary>Folha e operações entre órgãos</summary>
+    <p>A folha soma os registros que a fonte classifica como “Folha de Pagamento”. A operação entre órgãos é a modalidade 91 da natureza de despesa.</p>
+</details>
 {% endblock %}

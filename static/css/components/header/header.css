@@ -214,6 +214,10 @@
 }
 
 @media (max-width: 1020px){
+    /* Sem JavaScript o menu fica aberto e alto: o header não pode ficar preso no topo. */
+    html:not(.js) .site-header{
+        position: static;
+    }
     .js .site-header__toggle{
         display: grid;
     }

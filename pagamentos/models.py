@@ -5,7 +5,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
-from portal.formatting import LOCAL_TIME_ZONE
+from portal.formatting import LOCAL_TIME_ZONE, MONTHS
 
 
 class PaymentMonth(models.Model):
@@ -40,6 +40,14 @@ class PaymentMonth(models.Model):
             return False
         last_day = date(self.year, self.month, monthrange(self.year, self.month)[1])
         return timezone.localtime(checked, LOCAL_TIME_ZONE).date() > last_day
+
+    @property
+    def partial_note(self):
+        """Mês coletado antes de acabar: o período que o inclui precisa dizer isso."""
+        collected = timezone.localtime(self.fetched_at, LOCAL_TIME_ZONE)
+        if (collected.year, collected.month) != (self.year, self.month):
+            return ''
+        return f' · {MONTHS[self.month - 1].lower()} parcial'
 
     @classmethod
     def published(cls, year):

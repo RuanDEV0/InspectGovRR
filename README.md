@@ -15,7 +15,7 @@ Você não precisa saber o que é “natureza da despesa” ou “unidade orçam
 | Pergunta | Página | O que aparece hoje |
 | --- | --- | --- |
 | Quanto dinheiro entra? | `/receita-arrecadada/` | As cinco unidades com maior receita no período importado. |
-| Para onde vão as viagens pagas pelo estado? | `/diarias/` | Mapa dos municípios, destinos no Brasil e no exterior, motivos agrupados, órgãos e bilhetes de cada viagem. Até 50 pessoas com os maiores valores em `/diarias/pessoas/`. |
+| Para onde vão as viagens pagas pelo estado? | `/diarias/` | Mapa dos municípios, destinos no Brasil e no exterior e, em abas, motivos agrupados, órgãos, pessoas e bilhetes de viagens. Até 50 pessoas com os maiores valores em `/diarias/pessoas/`. |
 | Quanto ganham os servidores? | `/remuneracoes/` | Até 50 remunerações do mês mais recente disponível, com composição e matrículas quando informadas pela fonte. |
 | Com quem o governo fecha negócio? | `/contratos/` | Contratos com vigência no ano, fornecedores, órgãos, aditivos e fiscais coletados. Há páginas por fornecedor e de contratos próximos do vencimento. |
 | Para onde foi o dinheiro público? | `/pagamentos/` | Pagamentos registrados no período importado. Explore área, órgão e tipo de despesa e confira os registros que compõem o valor. |

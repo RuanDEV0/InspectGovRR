@@ -55,6 +55,16 @@ def mask_cpf(value):
     return CPF.sub(_mask_match, value)
 
 
+def is_masked_cpf(text):
+    """O texto é só um CPF mascarado; não serve como nome de cargo ou de outra coisa."""
+    return bool(re.fullmatch(r'\*{3}\.\d{3}\.\d{3}-\*{2}', text.strip()))
+
+
+def role_label(role):
+    """Cargo que é só um CPF mascarado não diz nada a quem lê."""
+    return 'Cargo não informado' if is_masked_cpf(role) else role
+
+
 def mask_cpf_in(value, key=''):
     """Aplica mask_cpf aos textos de um JSON. Identificadores e links ficam como estão."""
     if isinstance(value, dict):

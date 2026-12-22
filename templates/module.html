@@ -1,0 +1,22 @@
+{% extends 'default.html' %}
+{% block content %}
+{% block hero %}
+{% include 'components/ui/page-hero.html' with module=current_module eyebrow=current_module.nav_label title=current_module.question period=period updated_at=updated_at status=status only %}
+{% endblock %}
+{% block bar %}{% endblock %}
+<div class="ui-container module">
+    {% block nav %}{% if nav %}<div class="module__nav">{% include 'components/ui/page-nav.html' with items=nav only %}</div>{% endif %}{% endblock %}
+    <div class="module__main">
+        {% block read %}{% if read %}{% if how %}{% include 'components/ui/read.html' with text=read href='#como-ler' only %}{% else %}{% include 'components/ui/read.html' with text=read only %}{% endif %}{% endif %}{% endblock %}
+        {% block body %}{% endblock %}
+    </div>
+    {% if how %}
+    <section class="module__how ui-how" id="como-ler" aria-labelledby="how-title">
+        <h2 id="how-title">Como ler esta página</h2>
+        {% block how %}{% endblock %}
+        {% include 'components/ui/how.html' with source_name=how.source_name updated_at=how.updated_at verified_at=how.verified_at only %}
+    </section>
+    {% endif %}
+    {% block terms %}{% if glossary %}<div class="module__terms">{% include 'components/ui/terms.html' with terms=glossary only %}</div>{% endif %}{% endblock %}
+</div>
+{% endblock %}

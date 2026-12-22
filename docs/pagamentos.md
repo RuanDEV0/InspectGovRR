@@ -1,6 +1,6 @@
 # Pagamentos do estado
 
-A consulta pública em `/pagamentos/` abre com o resumo do estado e um painel para cada área (saúde, segurança pública e educação). Cada painel leva ao detalhe da área, de um órgão, de um tipo de despesa ou de um recebedor, e por fim aos registros que compõem o valor. A data do pagamento determina o mês da consulta. A coleta mais recente pode incluir um mês em andamento, até a data de atualização mostrada na página.
+A consulta pública em `/pagamentos/` abre com o total do período e a divisão por área (saúde, segurança pública e educação). Dali a pessoa desce por órgão, tipo de despesa ou recebedor, até os registros que compõem o valor. A data do pagamento determina o mês da consulta. A coleta mais recente pode incluir um mês em andamento, até a data de atualização mostrada na página.
 
 ## Fonte e cálculo
 
@@ -10,23 +10,27 @@ O coletor usa `anoInicio`, `anoFinal`, `mesInicio` e `mesFinal`. Na validação,
 
 O total mostrado é a soma de `valorPagamento` com o sinal recebido, para o período e os filtros selecionados. A contagem informa o número de registros que entram nessa soma. A amostra trouxe valores zerados e nenhum negativo. A forma como a fonte representa estornos permanece pendente.
 
-## Resumo e painéis
+## Resumo, trilha e registros
 
-A abertura mostra o resumo do estado e, no ano com regra de áreas, um painel por área. Ao escolher uma área, “Outros órgãos”, “Todos os órgãos” ou um órgão, a página mostra o mesmo painel para esse conjunto. Com um tipo de despesa ou um recebedor escolhido, ela vai direto aos registros. Todos os números abaixo são cálculos do InspectGovRR sobre os registros importados e não existem como campos da API.
+A página tem um formato só. A trilha “Estado inteiro › área › órgão › tipo” diz onde a pessoa está e cada etapa volta à anterior mantendo ano e mês. Todo recorte abre no resumo (total, divisão, meses, recebedores e maiores pagamentos); a lista de registros é pedida por “Ver os N registros” (`?ver=registros`). Escolher um tipo de despesa ou um recebedor vai direto à lista, e endereços antigos com `pagina` ou `ordem` continuam abrindo a lista.
+
+A divisão é o próximo passo da trilha: “Por área” no estado inteiro (três áreas e “Demais órgãos”), “Por órgão” dentro de uma área ou em ano sem regra de áreas (os seis maiores, os demais sob “Ver os demais”) e “Por tipo de despesa” dentro de um órgão. Quando a área tem registros de um órgão só, a etapa é pulada e a página diz qual é o órgão. “Detalhar” reúne as outras listas por órgão e por tipo de despesa.
+
+Ao trocar o ano no formulário, a área é mantida só se o ano novo tiver a regra; órgão, despesa e recebedor recomeçam, porque mudam de um ano para outro. Todos os números abaixo são cálculos do InspectGovRR sobre os registros importados e não existem como campos da API.
 
 | Número | Fórmula |
 | --- | --- |
-| Total | Soma de `valorPagamento` dos registros do conjunto no período. |
+| Total | Soma de `valorPagamento` dos registros do recorte no período. |
 | Média por dia | Total dividido pelos dias corridos do período. No mês da última coleta, a contagem vai até a data da atualização. |
-| De cada R$ 100 pagos pelo estado | Total do conjunto dividido pelo total do estado no período, vezes 100. |
-| Folha, de cada R$ 100 | Soma dos registros com `descTipoDespesa` igual a “Folha de Pagamento” dividida pelo total do conjunto, vezes 100. |
-| “De cada R$ 100” por tipo | Soma de cada natureza de despesa dividida pelo total, vezes 100, com duas casas. Mostra as cinco maiores naturezas; “Demais tipos de despesa” recebe o que falta para R$ 100. O bloco é omitido quando o total não é positivo ou quando alguma natureza soma valor negativo. |
-| Valor por mês | Soma por mês da data de pagamento. Aparece quando nenhum mês está selecionado; o último mês pode estar em andamento. |
+| Do total pago pelo estado | Total do recorte dividido pelo total do estado no período, vezes 100. Só aparece dentro de uma área ou órgão. |
+| Folha, de cada R$ 100 | Soma dos registros com `descTipoDespesa` igual a “Folha de Pagamento” dividida pelo total do recorte, vezes 100. |
+| “De cada R$ 100” nas linhas da divisão | Soma de cada área, órgão ou natureza dividida pelo total do recorte, vezes 100, com duas casas. Sem parte nem barra quando o total não é positivo ou alguma linha soma valor negativo. |
+| Valor por mês | Soma por mês da data de pagamento. Aparece quando nenhum mês está selecionado; o mês em andamento é marcado no período e no gráfico. |
 | Quem mais recebeu fora da folha | Registros com formato de CNPJ e tipo diferente de “Folha de Pagamento”, somados pelo nome do credor. Como o CNPJ é descartado na coleta, nomes idênticos de credores diferentes seriam somados juntos, e a lista pode incluir órgãos públicos e bancos. O filtro `credor` da página usa o mesmo nome. |
 | Parte paga a órgãos do próprio estado | Soma dos registros cuja natureza de despesa tem modalidade de aplicação 91 (3º e 4º dígitos do código), que a classificação orçamentária reserva às operações entre órgãos, fundos e entidades do mesmo orçamento. |
-| Maiores pagamentos | Os dez registros de maior `valorPagamento`. Nos painéis da abertura, o maior fora da folha. Pessoa física aparece sem nome. |
+| Maiores pagamentos | Os dez registros de maior `valorPagamento` do recorte. Pessoa física aparece sem nome. |
 
-A lista de registros vem ordenada pelos maiores valores; a ordem por data é opcional. Os resumos ficam em cache por versão dos meses publicados e mês escolhido (uma hora, no banco, compartilhado entre os processos web); recoletar qualquer mês do ano muda a versão.
+A lista de registros vem ordenada pelos maiores valores; a ordem por data é opcional. Os resumos ficam em cache por versão dos meses publicados, mês, área e órgão (uma hora, no banco, compartilhado entre os processos web); recoletar qualquer mês do ano muda a versão.
 
 O total é a soma dos registros de pagamento e não o dinheiro que deixou os cofres públicos. Entram nele pagamentos a outros órgãos e fundos do estado, a bancos e à previdência; em registros de folha, o credor informado pode ser o próprio órgão. A página diz isso junto ao número e não desconta nenhuma parcela, porque só a modalidade 91 identifica essas operações de forma determinística. Na coleta de 12/11/2026 a modalidade 91 somou R$ 284,8 milhões em 1.405 registros, de um total de R$ 7,81 bilhões.
 
@@ -68,7 +72,7 @@ Os identificadores pessoais e o conteúdo bruto da resposta ficam fora do banco 
 
 ## Áreas apresentadas
 
-O agrupamento por área é uma classificação editorial do InspectGovRR baseada no código da unidade, conferido no cadastro de unidades da API e nos registros de Pagamento. A regra atual é para 2026. Cada cartão lista as unidades cobertas. “Outros órgãos” inclui as unidades importadas sem uma área definida na regra. “Todos os órgãos” inclui todas as unidades do conjunto. A composição por unidade não mede a função orçamentária da despesa.
+O agrupamento por área é uma classificação editorial do InspectGovRR baseada no código da unidade, conferido no cadastro de unidades da API e nos registros de Pagamento. A regra atual é para 2026. A página lista as unidades cobertas. “Demais órgãos” inclui as unidades importadas sem uma área definida na regra. `area=todos` é o estado inteiro. A composição por unidade não mede a função orçamentária da despesa.
 
 Saúde inclui os códigos `20101` e `20601`. Na coleta de verificação, o Fundo Estadual de Saúde (`20601`) teve registros e a Secretaria de Estado da Saúde (`20101`) apareceu apenas no cadastro de unidades. O agrupamento mantém ambas à vista. Consulte [areas.py](../pagamentos/areas.py) para as unidades de Educação e Segurança Pública.
 

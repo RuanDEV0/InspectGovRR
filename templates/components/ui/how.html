@@ -1,0 +1,13 @@
+{% if source_name %}
+<details class="ui-how__item">
+    <summary>Nome na fonte</summary>
+    <p>{{ source_name }}</p>
+</details>
+{% endif %}
+{% if updated_at or verified_at %}
+<details class="ui-how__item">
+    <summary>Quando foi conferido</summary>
+    {% if updated_at %}<p>Registros coletados em {{ updated_at }}.</p>{% endif %}
+    {% if verified_at %}<p>Contagem conferida com a fonte em {{ verified_at }}.</p>{% endif %}
+</details>
+{% endif %}

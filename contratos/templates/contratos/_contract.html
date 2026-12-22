@@ -26,8 +26,8 @@
         <div>
             <dt>Já pago</dt>
             <dd>{% include 'components/ui/amount.html' with value=contract.paid only %}</dd>
-            <dd class="contract-card__progress" aria-hidden="true"><span style="width: {{ item.paid_bar }}%"></span></dd>
-            <dd class="contract-card__hint">{{ item.paid_label }} do valor atual{% if item.paid_exceeds %}: pagamentos acima do valor registrado{% endif %}</dd>
+            <dd>{% include 'components/ui/bar.html' with width=item.paid_bar only %}</dd>
+            <dd class="contract-card__hint">{{ item.paid_label }} do valor atual{% if item.paid_exceeds %}: acima do registrado{% endif %}</dd>
         </div>
         <div>
             <dt>Vigência</dt>

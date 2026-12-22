@@ -50,7 +50,27 @@ RULES = {
     'ESTILO-1': 'Cor nova vai para static/css/tokens.css; aqui, use var(--...) (docs/design-system.md).',
     'DEP-1': 'Fixe a versão exata com == (docs/engenharia-e-operacao.md, "Dependências").',
     'ENV-1': 'Variável de ambiente lida no código precisa estar documentada na tabela do README.md.',
+    'UI-1': 'Componente em templates/components/ui/ precisa de uma entrada no catálogo de docs/design-system.md.',
+    'UI-2': 'style= só em bar.html e stack.html. Use uma classe; para barras, os componentes (docs/design-system.md).',
+    'UI-3': "include de components/ui/ leva 'only', para o componente receber só o que foi passado.",
+    'UI-4': 'Classe ui-* é do componente: estilize em static/css/components/, não no CSS de uma página.',
+    'UI-5': 'O h1 vem de page-hero.html: cada página tem um só, com a pergunta que ela responde.',
+    'UI-6': 'Script vai em arquivo estático (static/js/ ou o app); o template não leva código.',
+    'UI-7': 'Use as larguras de quebra 480, 760 ou 1020 px (static/css/tokens.css).',
 }
+
+# Componentes que calculam largura e, por isso, são os únicos com style=.
+STYLE_COMPONENTS = ('templates/components/ui/bar.html', 'templates/components/ui/stack.html')
+BREAKPOINTS = {'480', '760', '1020'}
+# Condição de @media sobre largura, e cada medida escrita nela (também em intervalo ou calc()).
+MEDIA_WIDTH = re.compile(r'(?<![\w-])(?:min-|max-)?(?:width|inline-size)(?![\w-])')
+MEDIA_CONDITION = re.compile(r'(?:(?!\band\b|\bor\b|,).)+', re.DOTALL)
+LENGTH = re.compile(r'(?<![\w.-])(\d*\.?\d+)([a-z]+)')
+# include de componente, com os textos entre aspas lidos inteiros: eles podem ter "%" ou a palavra "only".
+COMPONENT_INCLUDE = re.compile(
+    r'\{%\s*include\s+(?:"components/ui/[^"]*"|\'components/ui/[^\']*\')((?:"[^"]*"|\'[^\']*\'|%(?!\})|[^%"\'])*)%\}'
+)
+QUOTED = re.compile(r'"[^"]*"|\'[^\']*\'')
 
 # Dívida conhecida: (regra, arquivo) -> (ocorrências aceitas, motivo). Os códigos S, R e D apontam para
 # docs/mapeamento-de-fraquezas.md. A lista só pode diminuir: a suíte falha se uma exceção sobrar.
@@ -58,21 +78,13 @@ EXCEPTIONS = {
     ('ADMIN-1', 'unidades/admin.py'): (1, 'Decisão: unidades continuam editáveis no admin.'),
     ('CAMADA-1', 'contratos/services.py'): (1, 'D5: usa httpx só para reconhecer a falha de rede.'),
     ('CAMADA-1', 'pagamentos/probe.py'): (1, 'Decisão: medição temporária da fonte, fora das páginas.'),
-    ('CAMADA-2', 'api/views.py'): (1, 'R3: regras de Pagamentos moram na view.'),
-    ('CAMADA-2', 'pagamentos/comparison.py'): (1, 'R3: regras de Pagamentos moram na view.'),
     ('DINHEIRO-1', 'diarias/mappers.py'): (1, 'Decisão: percentual para desenho, não é dinheiro.'),
-    ('ESTILO-1', 'diarias/static/diarias/index.css'): (11, 'R4: paleta própria do mapa.'),
-    ('ESTILO-1', 'receita_arrecadada/static/receita_arrecadada/index.css'): (8, 'R4.'),
+    ('ESTILO-1', 'diarias/static/diarias/index.css'): (6, 'R4: paleta própria do mapa.'),
     ('ESTILO-1', 'static/css/components/footer/footer.css'): (9, 'R4.'),
     ('ESTILO-1', 'static/css/components/header/header.css'): (5, 'R4.'),
     ('ESTILO-1', 'static/css/components/page.css'): (9, 'R4.'),
     ('ESTILO-1', 'static/css/components/source-dialog.css'): (5, 'R4.'),
-    ('ESTILO-1', 'static/css/components/ui.css'): (30, 'R4: tons dos ícones, sombras e transparências.'),
-    ('ESTILO-1', 'static/css/pages/home/home.css'): (3, 'R4.'),
-    ('HTML-1', 'diarias/static/diarias/index.js'): (
-        1, 'Decisão: troca o painel por HTML já escapado pelo Django, da mesma origem.',
-    ),
-    ('MENSAGEM-1', 'diarias/views.py'): (3, 'R2: mensagens fora do catálogo.'),
+    ('ESTILO-1', 'static/css/components/ui.css'): (28, 'R4: tons dos ícones, sombras e transparências.'),
     ('REUSO-1', 'api/views.py'): (1, 'D1.'),
     ('REUSO-1', 'contratos/mappers.py'): (3, 'D1.'),
     ('REUSO-1', 'contratos/services.py'): (1, 'D2.'),
@@ -88,6 +100,7 @@ EXCEPTIONS = {
     ('SEGREDO-1', 'pagamentos/services.py'): (
         4, 'Decisão: três repassam mensagens escritas pelo projeto; mark_failed guarda só a classe.',
     ),
+    ('UI-5', 'templates/pages/errors/error.html'): (1, 'Decisão: a página de erro não usa o cabeçalho de página e precisa do próprio h1.'),
 }
 
 HTTP_CLIENTS = ('httpx', 'requests', 'urllib.request', 'urllib3', 'aiohttp', 'http.client')
@@ -340,6 +353,72 @@ def css_findings(text):
     ]
 
 
+def line_of(text, position):
+    return text.count('\n', 0, position) + 1
+
+
+def template_findings(path, text):
+    """Regras do design system que um template mostra sozinho."""
+    text = re.sub(r'\{%\s*comment\b.*?\{%\s*endcomment\s*%\}', blank, text, flags=re.DOTALL)
+    found = []
+    if path not in STYLE_COMPONENTS:
+        found += line_findings(text, r'(?i)(?<![\w-])style\s*=|<style\b', 'UI-2')
+    if not path.endswith('components/ui/page-hero.html'):
+        found += line_findings(text, r'(?i)<h1\b', 'UI-5')
+    if path != 'templates/default.html':
+        found += [
+            (line_of(text, match.start()), 'UI-6')
+            for match in re.finditer(r'<script\b(?![^>]*(?<![\w-])src\s*=)', text, flags=re.IGNORECASE)
+        ]
+    for match in COMPONENT_INCLUDE.finditer(text):
+        if 'only' not in QUOTED.sub(' ', match.group(1)).split():
+            found.append((line_of(text, match.start()), 'UI-3'))
+    return found
+
+
+def stylesheet_findings(path, text):
+    """Seletores ui-* fora dos componentes e larguras de quebra fora do padrão."""
+    text = re.sub(r'/\*.*?\*/', blank, text, flags=re.DOTALL)
+    found = []
+    for prelude in re.finditer(r'[^{};]+(?=\{)', text):
+        selector = prelude.group().strip()
+        if selector.startswith('@media'):
+            found += [(line_of(text, prelude.start() + position), 'UI-7') for position in wrong_widths(prelude.group())]
+        elif not selector.startswith('@') and not path.startswith('static/css/components/'):
+            found += [
+                (line_of(text, prelude.start() + part.start()), 'UI-4')
+                for part in re.finditer(r'\.ui-[\w-]+|\[\s*class\b[^\]]*ui-[^\]]*\]', prelude.group())
+            ]
+    return found
+
+
+def wrong_widths(prelude):
+    """Posições, dentro do prelúdio de um @media, das larguras fora de BREAKPOINTS."""
+    for condition in MEDIA_CONDITION.finditer(prelude):
+        if not MEDIA_WIDTH.search(condition.group()):
+            continue
+        for length in LENGTH.finditer(condition.group()):
+            if length.group(2) != 'px' or length.group(1) not in BREAKPOINTS:
+                yield condition.start() + length.start()
+
+
+def uncatalogued_components(root=ROOT):
+    """Compara os arquivos de components/ui/ com o catálogo; roda na suíte e no CI, como ENV-1.
+
+    Só vale como entrada o nome na primeira coluna de uma tabela.
+    """
+    catalogue = root / 'docs' / 'design-system.md'
+    documented = set()
+    if catalogue.exists():
+        documented = set(re.findall(r'^\|\s*`([\w/-]+\.html)`', read(catalogue), flags=re.MULTILINE))
+    folder = root / 'templates' / 'components' / 'ui'
+    return [
+        Finding(path.relative_to(root).as_posix(), 1, 'UI-1')
+        for path in sorted(folder.rglob('*.html'))
+        if path.relative_to(folder).as_posix() not in documented
+    ]
+
+
 def formatting_helpers(root=ROOT):
     source = root / 'portal' / 'formatting.py'
     if not source.exists():
@@ -357,10 +436,13 @@ def check_text(path, text, helpers=None):
         text = re.sub(r'\{#.*?#\}', blank, text)
         found = line_findings(text, r'\|\s*safe(?:seq)?\b|\{%\s*(?:autoescape\s+off|filter\s+safe)', 'HTML-1')
         found += line_findings(text, rf'style="[^"]*?(?:{COLOR.pattern})', 'ESTILO-1')
+        found += template_findings(path, text)
     elif name.endswith('.js'):
         found = line_findings(text, r'\b(?:innerHTML|outerHTML)\s*\+?=(?!=)|insertAdjacentHTML|document\.write', 'HTML-1')
-    elif name.endswith('.css') and path != 'static/css/tokens.css':
-        found = css_findings(text)
+    elif name.endswith('.css'):
+        found = stylesheet_findings(path, text)
+        if path != 'static/css/tokens.css':
+            found += css_findings(text)
     elif re.fullmatch(r'requirements.*\.txt', name):
         found = line_findings(text, r'^(?!\s*(?:#|$|-r )).*$', 'DEP-1')
         lines = text.splitlines()
@@ -421,7 +503,7 @@ def check_repository(root=ROOT):
     findings = [
         item for path in repository_files(root) for item in check_text(path, read(root / path), helpers)
     ]
-    return findings + undocumented_variables(root)
+    return findings + undocumented_variables(root) + uncatalogued_components(root)
 
 
 def main():

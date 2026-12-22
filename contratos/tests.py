@@ -307,18 +307,24 @@ class ContractPageTests(TestCase):
     def test_page_reads_local_snapshot(self):
         with patch('integrations.fiplan_api.client.FiplanClient', side_effect=AssertionError('API chamada')):
             response = self.client.get(reverse('contratos:index'))
-        self.assertContains(response, 'Nome oficial: <strong>Contratos e aditivos</strong>', html=False)
-        self.assertContains(response, 'Fica com 70% do valor contratado por Órgão 17101')
-        self.assertContains(response, 'Atende 2 órgãos de 2 áreas')
-        self.assertContains(response, 'cnpj=11111111000111')
+        self.assertContains(response, 'Contratos com vigência em 2026')
+        self.assertEqual(response.context['how']['source_name'], 'Contratos e aditivos')
+        self.assertContains(response, 'Nome na fonte')
+        self.assertContains(response, '2 órgãos de 2 áreas')
+        shares = {row['title']: row['value'] for row in response.context['agency_rows']}
+        self.assertEqual(shares['Órgão 17101'], '70%')
+        # O link da Receita fica na página do fornecedor.
+        self.assertNotContains(response, 'cnpj=11111111000111')
         self.assertContains(response, 'CPF ***.456.789-**')
         self.assertNotContains(response, '12345678901')
 
     def test_agency_filter_scopes_values(self):
         response = self.client.get(reverse('contratos:index'), {'orgao': '20601'})
         self.assertContains(response, '1 de 1 fornecedor')
-        self.assertContains(response, 'Contratos neste órgão (100% do total)')
+        self.assertContains(response, '1 contrato neste órgão (100% do total)')
         self.assertNotContains(response, 'Limpeza Norte')
+        self.assertContains(response, 'Este órgão soma R$ 100,00 em 1 contrato com 1 fornecedor.')
+        self.assertEqual(response.context['suppliers'][0]['width'], '')
 
     def test_search_ignores_accents_and_accepts_cnpj(self):
         self.assertContains(self.client.get(reverse('contratos:index'), {'busca': 'construtora acao'}), '1 de 1 fornecedor')
@@ -364,7 +370,7 @@ class SupplierAndExpiringPageTests(TestCase):
         response = self.client.get(reverse('contratos:supplier', args=[self.supplier_id]))
         self.assertContains(response, 'Construtora Ação')
         self.assertContains(response, '3,0× o valor assinado')
-        self.assertContains(response, 'pagamentos acima do valor registrado')
+        self.assertContains(response, 'acima do registrado')
         self.assertContains(response, 'Ainda não coletado')
         self.assertContains(response, 'Abrir o processo no SEI')
         self.assertContains(response, 'Rescindido')
@@ -395,4 +401,52 @@ class SupplierAndExpiringPageTests(TestCase):
 
     def test_expiring_page_without_data(self):
         ContractSnapshot.objects.all().delete()
-        self.assertContains(self.client.get(reverse('contratos:expiring')), 'Nenhum contrato vence neste período')
+        response = self.client.get(reverse('contratos:expiring'))
+        self.assertContains(response, 'Ainda não há dados importados')
+        self.assertNotContains(response, '0 contratos')
+
+
+class ExpiringPaginationTests(TestCase):
+    def setUp(self):
+        today = datetime.now(LOCAL_TIME_ZONE).date()
+        rows = [
+            contract(number, '11111111000111', '17101' if number <= 45 else '20601', '10.00',
+                     dataFimVigenciaContratoAditivado=f'{today + timedelta(days=number % 80 + 1)}T00:00:00.000Z')
+            for number in range(1, 49)
+        ]
+        sync_contracts(client=FakeContractsClient(rows), year=today.year)
+
+    def test_pages_hold_twenty_contracts_and_keep_the_agency_filter(self):
+        url = reverse('contratos:expiring')
+        response = self.client.get(url, {'orgao': '17101', 'pagina': '2'})
+        self.assertEqual((len(response.context['rows']), response.context['total_count']), (20, 45))
+        self.assertEqual(response.context['count_label'], '45 contratos')
+        self.assertIn('orgao=17101', response.context['next_url'])
+        self.assertIn('orgao=17101', response.context['previous_url'])
+        self.assertContains(response, 'Página 2 de 3')
+
+    def test_invalid_page_falls_back_to_a_valid_one(self):
+        url = reverse('contratos:expiring')
+        for value, number in (('abc', 1), ('99', 3), ('0', 1), ('-1', 1)):
+            with self.subTest(value=value):
+                response = self.client.get(url, {'orgao': '17101', 'pagina': value})
+                self.assertEqual(response.context['page'].number, number)
+
+    def test_paid_above_contracted_is_written_next_to_a_full_bar(self):
+        Contract.objects.all().delete()
+        today = datetime.now(LOCAL_TIME_ZONE).date()
+        sync_contracts(client=FakeContractsClient([
+            contract(1, '11111111000111', '17101', '100.00', valorTotalPago='150.00'),
+        ]), year=today.year)
+        response = self.client.get(reverse('contratos:index'))
+        row = response.context['suppliers'][0]
+        self.assertEqual((row['width'], row['note']), ('100.0', 'pago: R$ 150,00, acima do registrado'))
+        self.assertNotContains(response, 'ui-badge--warning')
+
+    def test_page_without_data_has_no_numbers_or_index(self):
+        ContractSnapshot.objects.all().delete()
+        response = self.client.get(reverse('contratos:index'))
+        self.assertContains(response, 'Ainda não há dados importados')
+        for key in ('nav', 'how', 'money_path'):
+            with self.subTest(key=key):
+                self.assertNotIn(key, response.context)

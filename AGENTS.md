@@ -7,6 +7,7 @@ Leia [docs/README.md](docs/README.md) antes de mudar código, conteúdo público
 1. Procure o que já existe. Formatação e máscara de CPF: `portal/formatting.py`. Mensagens de erro: `portal/errors.py`. Glossário: `portal/glossary.py`. Admin: `portal/admin_utils.py`. Componentes: `templates/components/`. Cores e espaços: `static/css/tokens.css`.
 2. Veja se o arquivo tem achado aberto em [docs/mapeamento-de-fraquezas.md](docs/mapeamento-de-fraquezas.md). Não copie um padrão listado lá como fraqueza.
 3. Para um módulo novo, siga a estrutura de `receita_arrecadada/` (menor) ou `pagamentos/` (coleta mensal).
+4. Antes de mexer em tela, leia [docs/design-system.md](docs/design-system.md): página de tema estende `templates/module.html` e usa os componentes do catálogo. Se faltar um, crie em `templates/components/ui/`, com CSS em `static/css/components/`, e registre no catálogo no mesmo trabalho.
 
 ## Onde cada coisa fica
 
@@ -42,4 +43,4 @@ python manage.py makemigrations --check --dry-run
 python manage.py test --parallel 4
 ```
 
-Além disso: teste do caso válido, do inválido e do vazio; docs atualizadas; e um resumo com o que mudou, o que foi testado, os riscos de dados, privacidade e performance e o que ficou pendente.
+Além disso: tela mudada conferida em 320, 390 e 1440 px, com a lista de [Revisão de tela](docs/design-system.md#revisão-de-tela); teste do caso válido, do inválido e do vazio; docs atualizadas; e um resumo com o que mudou, o que foi testado, os riscos de dados, privacidade e performance e o que ficou pendente.
