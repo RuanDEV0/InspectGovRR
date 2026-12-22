@@ -6,6 +6,7 @@ import re
 from django.db import transaction
 
 from integrations.models import CreditorSnapshot
+from portal.formatting import mask_cpf
 from unidades.models import Unit
 
 PAGE_SIZE = 50
@@ -30,7 +31,7 @@ def _fetch_all(client, run, unit, fiscal_year, nature_code):
                     run=run,
                     unit=unit,
                     identifier=identifier,
-                    name=item['credor'],
+                    name=mask_cpf(item['credor']),
                     fiscal_year=fiscal_year,
                     nature_code=nature_code,
                     total_pago=Decimal(str(item['totalPago'])),
