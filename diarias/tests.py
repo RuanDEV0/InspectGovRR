@@ -1,7 +1,9 @@
 from datetime import date
 from decimal import Decimal
+from importlib import import_module
 from unittest.mock import patch
 
+from django.apps import apps
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 
@@ -52,6 +54,34 @@ def api(export, *, total=None, units=(), by_unit=None, official=OFFICIAL):
         def get_dailies_agency_totals(self, year):
             return official
     return API()
+
+
+class CpfMaskTests(TestCase):
+    CPF = '12345678909'
+    MASKED = '***.456.789-**'
+
+    def test_free_text_is_masked_without_touching_identity_or_link(self):
+        link = f'https://sei.rr.gov.br/sei/processo.php?id={self.CPF}'
+        trip = normalize({
+            **ITEM, 'cargo': self.CPF, 'nomeCredor': f'Pessoa {self.CPF}', 'localidade': f'Bonfim {self.CPF}',
+            'motivo': 'CONDUTOR CPF 123.456.789-09', 'numeroEmpenho': self.CPF, 'link': link,
+        }, 2026)
+        self.assertEqual(trip['role'], self.MASKED)
+        self.assertEqual(trip['name'], f'Pessoa {self.MASKED}')
+        self.assertEqual(trip['destination'], f'Bonfim {self.MASKED}')
+        self.assertIn(self.MASKED, trip['reason'])
+        self.assertEqual((trip['commitment'], trip['sei_url']), (self.CPF, link))
+        self.assertEqual(trip['person_id'], normalize(ITEM, 2026)['person_id'])
+
+    def test_migration_masks_what_was_already_stored(self):
+        sync_dailies(year=2026, client=api([ITEM]))
+        DailyTrip.objects.update(role=self.CPF)
+        DailySnapshot.objects.update(summary={'featured': [{'role': self.CPF, 'sei_url': self.CPF}]})
+        import_module('diarias.migrations.0005_mask_cpf').mask_stored_cpf(apps, None)
+        self.assertEqual(DailyTrip.objects.get().role, self.MASKED)
+        self.assertEqual(
+            DailySnapshot.objects.get().summary, {'featured': [{'role': self.MASKED, 'sei_url': self.CPF}]},
+        )
 
 
 class DestinationTests(SimpleTestCase):
@@ -301,7 +331,9 @@ class PageTests(TestCase):
         self.assertEqual(len(response.context['tickets']), 1)
 
     def test_unknown_person_is_not_found(self):
-        self.assertEqual(self.client.get('/diarias/2026/inexistente/').status_code, 404)
+        for person_id in ('inexistente', '%00', '0' * 32):
+            with self.subTest(person_id=person_id):
+                self.assertEqual(self.client.get(f'/diarias/2026/{person_id}/').status_code, 404)
 
     def test_trip_without_dates_says_so(self):
         DailyTrip.objects.update(start=None, end=None)

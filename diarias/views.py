@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -22,6 +23,7 @@ TOP_AGENCIES = 6
 TOP_PEOPLE = 5
 RANKING_SIZE = 50
 PAGE_SIZE = 20
+PERSON_ID = r'[0-9a-f]{32}'  # HMAC gerado em mappers.py
 INVALID_YEAR = 'Selecione um ano válido para consultar.'
 INVALID_FILTER = 'Selecione um filtro válido para consultar.'
 PEOPLE_ORDERS = {
@@ -316,6 +318,8 @@ def people(request):
 
 
 def detail(request, year, person_id):
+    if not re.fullmatch(PERSON_ID, person_id):
+        raise Http404('Pessoa não encontrada neste exercício.')
     snapshot = get_object_or_404(DailySnapshot, year=year)
     rows = list(DailyTrip.objects.filter(year=year, person_id=person_id).order_by('-start', '-paid', 'id'))
     if not rows:
