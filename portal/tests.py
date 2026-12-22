@@ -30,7 +30,7 @@ class SecretKeyTests(SimpleTestCase):
 
     def start(self, key, debug):
         return subprocess.run(
-            [sys.executable, '-c', 'import InspectGovRR.settings'], cwd=settings.BASE_DIR,
+            [sys.executable, '-c', 'import OpenRastro.settings'], cwd=settings.BASE_DIR,
             env={**os.environ, 'DJANGO_SECRET_KEY': key, 'DJANGO_DEBUG': debug},
             capture_output=True, text=True, check=False,
         )
@@ -63,7 +63,7 @@ class MaskStoredCpfTests(TestCase):
 
     def test_invalid_database_url_does_not_echo_the_password(self):
         result = subprocess.run(
-            [sys.executable, '-c', 'import InspectGovRR.settings'], cwd=settings.BASE_DIR,
+            [sys.executable, '-c', 'import OpenRastro.settings'], cwd=settings.BASE_DIR,
             env={**os.environ, 'DATABASE_URL': 'postgres://usuario:segredo/x@banco:5432/base'},
             capture_output=True, text=True, check=False,
         )

@@ -256,14 +256,14 @@ class ProjectRulesTests(SimpleTestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             for path, text in (
-                ('README.md', 'DJANGO_DEBUG'), ('InspectGovRR/settings.py', "env('DJANGO_DEBUG')\nenv('DJANGO_DEB')\nos.getenv('SENTRY_DSN')\n"),
+                ('README.md', 'DJANGO_DEBUG'), ('OpenRastro/settings.py', "env('DJANGO_DEBUG')\nenv('DJANGO_DEB')\nos.getenv('SENTRY_DSN')\n"),
                 ('integrations/jobs.py', "flag('FIPLAN_NOVA')\n"),
             ):
                 (root / path).parent.mkdir(exist_ok=True)
                 (root / path).write_text(text)
             found = check_rules.undocumented_variables(root)
         self.assertEqual([(item.path, item.line) for item in found],
-                         [('InspectGovRR/settings.py', 2), ('InspectGovRR/settings.py', 3), ('integrations/jobs.py', 1)])
+                         [('OpenRastro/settings.py', 2), ('OpenRastro/settings.py', 3), ('integrations/jobs.py', 1)])
 
 
 class AssistantHookTests(SimpleTestCase):

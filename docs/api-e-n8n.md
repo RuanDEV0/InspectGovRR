@@ -4,7 +4,7 @@
 
 ## Princípios
 
-- Todo número derivado é um cálculo do InspectGovRR e vem marcado `origem.valor = "calculado_pelo_portal"`, com a fórmula em `formulas`. Nenhum campo deve ser lido como dado bruto da API Fiplan.
+- Todo número derivado é um cálculo do OpenRastro e vem marcado `origem.valor = "calculado_pelo_portal"`, com a fórmula em `formulas`. Nenhum campo deve ser lido como dado bruto da API Fiplan.
 - Valores em reais são **textos decimais** com ponto (`"8359904239.03"`), para não perder centavos. Datas são ISO 8601 em UTC.
 - Respostas trazem `fonte`, `periodo` (ou meses comparados), `coletado_em` e `conferido_em`. `coletado_em` é a coleta mais antiga entre os meses incluídos; `conferido_em`, a conferência de contagem mais antiga entre eles (a conferência não detecta valor alterado sem mudança de quantidade).
 - Todo número nas respostas de Pagamentos, inclusive contagens, é cálculo do portal sobre os registros; a marca `origem` vale para a resposta inteira.
@@ -51,7 +51,7 @@ Teste simulando falha, em duas etapas para provar que foi a falha que disparou o
 1. *Schedule Trigger*: uma vez por dia, depois da coleta.
 2. *HTTP Request*: `GET {portal}/api/v1/pagamentos/resumo` (sem autenticação).
 3. *Set*: monte uma linha com `periodo.ano`, `periodo.mes_final`, `total`, `folha.valor`, `conferido_em`.
-4. *Google Sheets* ou *Microsoft Excel*: *Append row*. Mantenha na planilha a nota “números calculados pelo InspectGovRR a partir da API Transparência RR”.
+4. *Google Sheets* ou *Microsoft Excel*: *Append row*. Mantenha na planilha a nota “números calculados pelo OpenRastro a partir da API Transparência RR”.
 
 **Cuidados:** o plano gratuito do Render dorme após 15 minutos sem tráfego e o primeiro acesso demora; o fluxo 1 mantém o web acordado e **também** gasta as horas gratuitas do serviço. Se isso importar, aumente o intervalo. Não use o n8n para coletar da fonte: a validação das exportações continua em Python.
 

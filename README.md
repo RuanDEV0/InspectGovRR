@@ -1,6 +1,6 @@
-# InspectGovRR
+# OpenRastro
 
-**Um caminho para entender dados públicos de Roraima.** O InspectGovRR organiza registros da [API de consultas do Portal da Transparência do Governo de Roraima](https://api2.transparencia.rr.gov.br/transparencia/swagger-ui/#/) — abreviada na interface como **API Transparência RR** — em páginas com linguagem simples, contexto e links para a fonte. O projeto é independente: os registros financeiros vêm da fonte oficial; seleção, cálculos, apresentação e explicações são feitos aqui. A comparação com salário mínimo usa uma referência externa identificada na página.
+**Um caminho para entender dados públicos de Roraima.** O OpenRastro organiza registros da [API de consultas do Portal da Transparência do Governo de Roraima](https://api2.transparencia.rr.gov.br/transparencia/swagger-ui/#/) — abreviada na interface como **API Transparência RR** — em páginas com linguagem simples, contexto e links para a fonte. O projeto é independente: os registros financeiros vêm da fonte oficial; seleção, cálculos, apresentação e explicações são feitos aqui. A comparação com salário mínimo usa uma referência externa identificada na página.
 
 > **Comece por aqui:** [o que já é possível consultar](#o-que-você-pode-consultar) · [como os dados chegam ao site](#como-o-site-funciona) · [rodar no computador](#desenvolvimento-local) · [publicar](#publicação)
 
@@ -47,7 +47,7 @@ flowchart LR
 
 | Camada | Código | Responsabilidade |
 | --- | --- | --- |
-| Entrada HTTP | `InspectGovRR/urls.py` e `*/urls.py` | Liga cada endereço à view do módulo. |
+| Entrada HTTP | `OpenRastro/urls.py` e `*/urls.py` | Liga cada endereço à view do módulo. |
 | Páginas | `portal/`, `unidades/`, `receita_arrecadada/`, `remuneracoes/`, `diarias/`, `contratos/`, `pagamentos/` | Monta o contexto e apresenta os dados locais. |
 | Consultas e apresentação | `*/services.py`, `*/mappers.py`, `portal/formatting.py` | Seleciona snapshots, valida e formata números e registros. |
 | Coleta | `integrations/fiplan_api/client.py`, `integrations/sync/`, `*/management/commands/` | Acessa a API de consultas por HTTP, sincroniza módulos e registra execuções. O nome `fiplan_api` é um identificador técnico legado. |
@@ -190,7 +190,7 @@ O arquivo `render.yaml` descreve **um serviço web Docker e um background worker
 
 O `render.yaml` não contém senhas. Os campos `sync: false` pedem `DATABASE_URL` e as credenciais da API na criação do Blueprint. No Render, o site força HTTPS e inicia HSTS com duração de uma hora. O comando de pré-deploy faz a migração quando disponível. Em um **web gratuito criado manualmente**, configure `WEB_MIGRATE_ON_STARTUP=True` na página Environment para uma única instância executar as migrações antes do Gunicorn; depois de migrar para um plano com pré-deploy, remova essa opção. Confira a [referência de Blueprints](https://render.com/docs/blueprint-spec) e os [comandos de deploy](https://render.com/docs/deploys).
 
-Para conferir a primeira carga, abra o Dashboard do Render, procure `inspectgovrr-scheduler` na lista de serviços e veja **Logs**. O início esperado é `Agendador iniciado`; cada job registra `Coleta <nome> concluída` ou `Coleta <nome> falhou`. Se esse serviço não existir, definir as variáveis apenas no web não executa o agendador. No web gratuito, o Render não oferece shell nem jobs avulsos: para uma importação manual, execute os comandos de gestão a partir de um ambiente com acesso ao PostgreSQL externo e as mesmas variáveis de produção, sem expor as credenciais no repositório.
+Para conferir a primeira carga, abra o Dashboard do Render, procure `openrastro-scheduler` na lista de serviços e veja **Logs**. O início esperado é `Agendador iniciado`; cada job registra `Coleta <nome> concluída` ou `Coleta <nome> falhou`. Se esse serviço não existir, definir as variáveis apenas no web não executa o agendador. No web gratuito, o Render não oferece shell nem jobs avulsos: para uma importação manual, execute os comandos de gestão a partir de um ambiente com acesso ao PostgreSQL externo e as mesmas variáveis de produção, sem expor as credenciais no repositório.
 
 #### Primeira carga em um web gratuito sem worker
 
@@ -209,7 +209,7 @@ Para ativar, depois do deploy que aplicou as migrações e com o workflow na bra
 1. Em **Settings → Secrets and variables → Actions**, crie os **secrets** `DATABASE_URL_DIRECT` (URL de conexão **direta** do PostgreSQL; no Neon, o host sem `-pooler`), `DJANGO_SECRET_KEY` (**copie a chave do serviço web**; no Render, em *Environment*. As coletas a usam para gerar os identificadores públicos: outra chave muda os endereços das páginas, e uma fraca permite descobrir CPFs), `FIPLAN_USERNAME` e `FIPLAN_PASSWORD`. Os secrets só chegam ao passo “Coletar”, não à instalação de dependências.
 2. Crie as **variáveis** de cada coleta. As que ligam por padrão, quando há credenciais, são `FIPLAN_REVENUE_AUTO_SYNC_ENABLED`, `FIPLAN_PAYROLL_AUTO_SYNC_ENABLED` e `FIPLAN_CONTRACTS_AUTO_SYNC_ENABLED` (padrão `True`); as demais, `FIPLAN_AUTO_SYNC_ENABLED`, `FIPLAN_DAILIES_AUTO_SYNC_ENABLED` e `FIPLAN_PAYMENTS_AUTO_SYNC_ENABLED`, começam `False`. Há também `FIPLAN_SYNC_INTERVAL_MINUTES` e `PAYMENTS_HOT_MONTHS`. Por fim, `COLETAS_ATIVAS=true`. Sem nenhuma coleta habilitada, o workflow termina com a mensagem “Nenhuma coleta vencida e habilitada.”.
 3. Dispare uma vez por **Actions → Coletas → Run workflow** e confira os `JobRun` no admin e o `/api/v1/status/`.
-4. Para provar a troca, **desligue o worker** (`inspectgovrr-scheduler`) depois dos primeiros disparos bem-sucedidos e observe 7 dias de `JobRun` com sucesso. Se precisar voltar, religue o worker e defina `COLETAS_ATIVAS=false`. Os dois podem rodar juntos por pouco tempo: o bloqueio por job e o horário da última execução impedem coletas repetidas, mas cada um grava no status o que está habilitado no seu ambiente, então mantenha as flags **idênticas** enquanto coexistirem. Passados os 7 dias, remova o serviço do `render.yaml` e do Render.
+4. Para provar a troca, **desligue o worker** (`openrastro-scheduler`) depois dos primeiros disparos bem-sucedidos e observe 7 dias de `JobRun` com sucesso. Se precisar voltar, religue o worker e defina `COLETAS_ATIVAS=false`. Os dois podem rodar juntos por pouco tempo: o bloqueio por job e o horário da última execução impedem coletas repetidas, mas cada um grava no status o que está habilitado no seu ambiente, então mantenha as flags **idênticas** enquanto coexistirem. Passados os 7 dias, remova o serviço do `render.yaml` e do Render.
 
 Cuidados com um repositório público:
 

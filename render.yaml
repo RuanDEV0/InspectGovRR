@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: inspectgovrr-web
+    name: openrastro-web
     runtime: docker
     healthCheckPath: /healthz/
     preDeployCommand: python manage.py migrate --noinput
@@ -28,7 +28,7 @@ services:
 
   # Transição: depois de 7 dias de coletas bem-sucedidas pelo GitHub Actions (README), remova este serviço.
   - type: worker
-    name: inspectgovrr-scheduler
+    name: openrastro-scheduler
     runtime: docker
     dockerCommand: python manage.py run_sync_scheduler
     envVars:
@@ -37,7 +37,7 @@ services:
       - key: DJANGO_SECRET_KEY
         fromService:
           type: web
-          name: inspectgovrr-web
+          name: openrastro-web
           envVarKey: DJANGO_SECRET_KEY
       - key: DJANGO_DEBUG
         value: "False"

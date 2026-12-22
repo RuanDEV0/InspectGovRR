@@ -21,13 +21,13 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_DB: inspectgovrr
-          POSTGRES_USER: inspectgovrr
+          POSTGRES_DB: openrastro
+          POSTGRES_USER: openrastro
           POSTGRES_PASSWORD: somente-testes
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U inspectgovrr"
+          --health-cmd "pg_isready -U openrastro"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -35,8 +35,8 @@ jobs:
       # Valores descartáveis: o banco existe só durante esta execução.
       DJANGO_SECRET_KEY: somente-testes-sem-valor-em-producao
       DJANGO_DEBUG: 'False'
-      DB_NAME: inspectgovrr
-      DB_USER: inspectgovrr
+      DB_NAME: openrastro
+      DB_USER: openrastro
       DB_PASSWORD: somente-testes
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'

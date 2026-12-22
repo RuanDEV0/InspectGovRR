@@ -38,7 +38,7 @@ TOP_NATURES = 10
 
 ORIGEM_TEXT = {
     'valor': ORIGIN,
-    'descricao': 'Os números são somas e proporções calculadas pelo InspectGovRR sobre os registros da API; '
+    'descricao': 'Os números são somas e proporções calculadas pelo OpenRastro sobre os registros da API; '
                  'não são campos devolvidos pela API.',
 }
 FORMULAS = {

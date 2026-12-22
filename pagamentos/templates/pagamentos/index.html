@@ -64,7 +64,7 @@
         <details class="ui-more">
             <summary>Órgãos e fundos incluídos em {{ scope_title }} ({{ area_units|length }})</summary>
             <ul>{% for name in area_units %}<li>{{ name }}</li>{% endfor %}</ul>
-            <p class="ui-note">Agrupamento do InspectGovRR pelos órgãos e fundos; não mede a função orçamentária da despesa.</p>
+            <p class="ui-note">Agrupamento do OpenRastro pelos órgãos e fundos; não mede a função orçamentária da despesa.</p>
         </details>
         {% endif %}
     </section>
@@ -87,7 +87,7 @@
                 <p><strong>{{ title }}</strong></p>
                 <ul>{% for name in names %}<li>{{ name }}</li>{% endfor %}</ul>
                 {% endfor %}
-                <p class="ui-note">As áreas são um agrupamento do InspectGovRR pelos órgãos e fundos listados; não medem a função orçamentária da despesa.</p>
+                <p class="ui-note">As áreas são um agrupamento do OpenRastro pelos órgãos e fundos listados; não medem a função orçamentária da despesa.</p>
             </details>
             {% endif %}
             <p class="ui-note">Cálculo do portal: cada linha é a soma dos pagamentos daquela parte.</p>
@@ -114,7 +114,7 @@
             {% include 'pagamentos/_rows.html' with rows=recipients only %}
             <details class="ui-more">
                 <summary>Como calculamos esta lista</summary>
-                <p class="ui-note">Cálculo do InspectGovRR: soma dos registros com CNPJ, fora do tipo “Folha de Pagamento”, reunidos pelo nome do credor informado. A lista pode incluir órgãos públicos e bancos. Receber mais não indica irregularidade.</p>
+                <p class="ui-note">Cálculo do OpenRastro: soma dos registros com CNPJ, fora do tipo “Folha de Pagamento”, reunidos pelo nome do credor informado. A lista pode incluir órgãos públicos e bancos. Receber mais não indica irregularidade.</p>
             </details>
         </section>
         {% endif %}
