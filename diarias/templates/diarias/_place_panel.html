@@ -21,7 +21,8 @@
         </div>
     </div>
     {% if selected_example %}{% include 'diarias/_place_example.html' with trip=selected_example only %}{% endif %}
-    {% include 'components/ui/link-button.html' with href=selected_url label='Ver todas as viagens' variant='ghost' arrow=True only %}
+    <a class="ui-link" href="#soma-lugares">{% icon 'info' %}Por que a soma dos lugares passa do total?</a>
+    <div class="daily-panel__action">{% include 'components/ui/link-button.html' with href=selected_url label='Ver todas as viagens' variant='ghost' arrow=True only %}</div>
     {% else %}
     <p class="ui-note">Ainda não há viagens importadas para esta região.</p>
     {% endif %}

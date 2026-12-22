@@ -273,9 +273,8 @@ class PageTests(TestCase):
         response = self.client.get('/diarias/viagens/', {'ano': 2026, 'lugar': 'rorainopolis'})
         self.assertContains(response, 'Credor informado pela fonte')
         self.assertContains(response, 'Pessoa de teste')
-        home = self.client.get('/diarias/')
-        self.assertContains(home, 'Credor informado pela fonte')
-        self.assertContains(home, '<dt>Credor</dt><dd>Pessoa de teste</dd>', html=True)
+        self.assertContains(self.client.get('/diarias/', {'ver': 'valores'}), 'Credor informado pela fonte')
+        self.assertContains(self.client.get('/diarias/'), '<dt>Credor</dt><dd>Pessoa de teste</dd>', html=True)
         self.assertContains(self.client.get('/diarias/pessoas/'), 'Pessoa de teste')
 
     def test_personal_file_asks_search_engines_not_to_index(self):
@@ -342,3 +341,70 @@ class PageTests(TestCase):
     def test_date_label_for_same_day_trip(self):
         DailyTrip.objects.update(start=date(2026, 1, 2), end=date(2026, 1, 2))
         self.assertContains(self.client.get('/diarias/viagens/'), '02/01/2026')
+
+
+class TabTests(TestCase):
+    """Cada aba é um endereço; o lugar escolhido e a aba se preservam um ao outro."""
+
+    def setUp(self):
+        sync_dailies(year=2026, client=api(
+            [ITEM, {**ITEM, 'numeroEmpenho': '2', 'localidade': 'MARACA', 'cargo': '123.456.789-09'}, LUMP],
+            units=['25101'], by_unit={'25101': [LUMP]}, official=[{'sigla': 'ORG', 'totalPago': 2160}],
+        ))
+
+    def test_each_tab_has_its_own_address_and_keeps_the_place(self):
+        response = self.client.get('/diarias/', {'ver': 'pessoas', 'lugar': 'rorainopolis'})
+        tabs = {item['label']: item for item in response.context['tabs']}
+        self.assertTrue(tabs['Pessoas']['active'])
+        self.assertIn('lugar=rorainopolis', tabs['Órgãos']['url'])
+        self.assertTrue(all('ver=pessoas' in item['url'] for item in response.context['regions']))
+        self.assertTrue(all('ver=pessoas' in shape['url'] for shape in response.context['shapes']))
+        self.assertContains(response, '<input type="hidden" name="ver" value="pessoas">', html=True)
+
+    def test_unknown_tab_opens_the_first_one_with_a_warning(self):
+        for value in ('abc', '\x00'):
+            with self.subTest(value=value):
+                response = self.client.get('/diarias/', {'ver': value})
+                self.assertEqual((response.status_code, response.context['view']), (200, 'motivos'))
+                self.assertContains(response, 'Não encontramos essa visão')
+
+    def test_filtered_lists_offer_a_way_back(self):
+        for url in ('/diarias/viagens/', '/diarias/pessoas/'):
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), 'Limpar recorte')
+                response = self.client.get(url, {'orgao': 'ORG'})
+                self.assertContains(response, f'href="{response.context["clear_url"]}">Limpar recorte')
+                self.assertEqual(self.client.get(url + response.context['clear_url']).status_code, 200)
+
+    def test_each_invalid_parameter_keeps_its_warning(self):
+        response = self.client.get('/diarias/', {'ver': 'abc', 'lugar': 'xx'})
+        self.assertContains(response, 'Não encontramos essa visão')
+        self.assertContains(response, 'Não encontramos esse lugar')
+
+    def test_choosing_a_search_result_keeps_the_search_in_the_tabs(self):
+        response = self.client.get('/diarias/', {'busca': 'rorain'})
+        self.assertIn('busca=rorain', response.context['place_rows'][0]['url'])
+
+    def test_value_without_trip_detail_is_warned_above_the_map(self):
+        content = self.client.get('/diarias/').content.decode()
+        self.assertIn('Exercício 2026', content.split('id="lugares"')[0])
+        self.assertIn('de Ministério Público sem detalhe por viagem', content)
+        self.assertLess(content.index('sem detalhe por viagem'), content.index('id="lugares"'))
+
+    def test_unidentified_destination_shows_its_share(self):
+        self.assertContains(self.client.get('/diarias/'), 'Sem destino identificado <span>50%</span>', html=False)
+
+    def test_role_that_is_only_a_cpf_is_not_shown(self):
+        for url in ('/diarias/viagens/', '/diarias/?ver=pessoas'):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'Cargo não informado')
+                self.assertNotContains(response, '***.456.789-**')
+
+    def test_page_without_data_has_no_numbers_or_index(self):
+        DailySnapshot.objects.all().delete()
+        response = self.client.get('/diarias/')
+        self.assertContains(response, 'Ainda não há dados importados para este período.')
+        for key in ('nav', 'how', 'figures'):
+            with self.subTest(key=key):
+                self.assertNotIn(key, response.context)
